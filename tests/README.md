@@ -33,3 +33,6 @@ Editor isolation regression coverage:
   and checks that the outer Neovim remains in terminal-input mode. The test
   requires Vim, tmux, Neovim and a Snacks checkout; `SNACKS_TEST_DIR` can override
   the default checkout path under the current user's Neovim data directory.
+
+Prefix integration checks include double-backtick session switching, the Tab
+alternative, and prefix + Esc sending a literal backtick to the shell.
