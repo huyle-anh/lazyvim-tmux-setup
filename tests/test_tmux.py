@@ -33,6 +33,16 @@ class TmuxTests(unittest.TestCase):
                        GIT_EDITOR='nvim --remote-wait', GIT_SEQUENCE_EDITOR='nvim --remote-wait')
             s.run([str(REPO / 'setup.sh'), '--no-system-deps', '--skip-tools', '--skip-plugins'],
                   env=env, stdout=s.DEVNULL, check=True)
+            fake_bin = root / 'bin'
+            fake_bin.mkdir()
+            clipboard = root / 'clipboard'
+            xclip = fake_bin / 'xclip'
+            xclip.write_text('#!/usr/bin/env python3\nimport os,sys\n'
+                             'from pathlib import Path\n'
+                             'Path(os.environ["COPY_TEST_OUTPUT"]).write_bytes(sys.stdin.buffer.read())\n')
+            xclip.chmod(0o755)
+            env.update(PATH=str(fake_bin) + os.pathsep + env.get('PATH', ''),
+                       DISPLAY='clipboard-test:0', COPY_TEST_OUTPUT=str(clipboard))
             master = child = None
             output = bytearray()
 
@@ -115,6 +125,24 @@ class TmuxTests(unittest.TestCase):
                 self.assertEqual(tm('display-message', '-p', '#{pane_id}'), right)
                 self.assertIn('paste-buffer -p', tm('list-keys', '-T', 'prefix', 'p'))
                 self.assertIn('lazyvim-copy-clipboard', tm('list-keys', '-T', 'copy-mode', 'MouseDragEnd1Pane'))
+                # Exercise real mouse events, tmux selection and the installed helper.
+                for mode in ('vi', 'emacs'):
+                    tm('set-window-option', 'mode-keys', mode)
+                    send(b"printf '\\033[2J\\033[HSELECT_COPY_MOUSE\\n'\r")
+                    until(lambda: any(line.startswith('SELECT_COPY_MOUSE')
+                                      for line in tm('capture-pane', '-p').splitlines()))
+                    lines = tm('capture-pane', '-p').splitlines()
+                    row = next(i for i, line in enumerate(lines)
+                               if line.startswith('SELECT_COPY_MOUSE'))
+                    row += int(tm('display-message', '-p', '#{pane_top}')) + 1
+                    left = int(tm('display-message', '-p', '#{pane_left}')) + 1
+                    clipboard.unlink(missing_ok=True)
+                    send(f'\x1b[<0;{left};{row}M'.encode())
+                    send(f'\x1b[<32;{left + 17};{row}M'.encode())
+                    send(f'\x1b[<0;{left + 17};{row}m'.encode())
+                    until(lambda: clipboard.exists())
+                    self.assertIn(clipboard.read_bytes(), (b'SELECT_COPY_MOUSE', b'SELECT_COPY_MOUSE\n'))
+                    self.assertEqual(tm('display-message', '-p', '#{pane_in_mode}'), '0')
                 send(b'`d')
                 until(lambda: tm('list-clients', '-F', '#{session_name}') == '')
                 send(b'exit\r')

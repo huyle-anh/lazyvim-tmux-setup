@@ -1,28 +1,72 @@
 #!/usr/bin/env python3
-"""Copy stdin through the active SSH X11 display."""
+"""Copy stdin through a working SSH X11 display."""
 import os
 import subprocess
 import sys
 import tempfile
 
-env = os.environ.copy()
-if not env.get("DISPLAY"):
-    result = subprocess.run(["tmux", "show-environment", "DISPLAY"],
-                            capture_output=True, text=True)
-    if result.returncode == 0 and result.stdout.startswith("DISPLAY="):
-        env["DISPLAY"] = result.stdout.strip().split("=", 1)[1]
-if not env.get("DISPLAY"):
-    sys.exit("No X11 DISPLAY; reconnect with ssh -Y and reattach tmux.")
-args = ["xclip", "-selection", "clipboard"]
-check = "--check" in sys.argv
-args += ["-o", "-target", "TARGETS"] if check else ["-i"]
-with tempfile.TemporaryFile() as errors:
-    try:
-        result = subprocess.run(args, input=None if check else sys.stdin.buffer.read(),
-                                env=env, stdout=subprocess.DEVNULL, stderr=errors,
-                                timeout=5)
-    except subprocess.TimeoutExpired:
-        sys.exit("X11 clipboard timed out; reconnect with ssh -Y.")
-    if result.returncode != 0:
-        errors.seek(0)
-        sys.exit(errors.read().decode(errors="replace").strip() or "xclip failed")
+
+def displays():
+    """Try the inherited display, then displays recorded by known tmux servers."""
+    seen = set()
+    inherited = os.environ.get("DISPLAY")
+    if inherited:
+        seen.add(inherited)
+        yield inherited
+    for server in ([], ["-L", "default"], ["-L", "lazyvim"]):
+        for scope in (["-g"], []):
+            try:
+                result = subprocess.run(
+                    ["tmux", *server, "show-environment", *scope, "DISPLAY"],
+                    capture_output=True, text=True, timeout=2)
+            except (OSError, subprocess.TimeoutExpired):
+                continue
+            if result.returncode != 0 or not result.stdout.startswith("DISPLAY="):
+                continue
+            display = result.stdout.strip().split("=", 1)[1]
+            if display and display not in seen:
+                seen.add(display)
+                yield display
+
+
+def fail(message):
+    # copy-pipe hides stderr; show the failure in the attached tmux client too.
+    if os.environ.get("TMUX"):
+        try:
+            subprocess.run(["tmux", "display-message", "-d", "5000",
+                            "Clipboard copy failed. Reconnect with ssh -Y and reattach tmux."],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=2)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    sys.exit(message)
+
+
+def main():
+    check = "--check" in sys.argv
+    data = None if check else sys.stdin.buffer.read()
+    args = ["xclip", "-selection", "clipboard"]
+    args += ["-o", "-target", "TARGETS"] if check else ["-i"]
+    errors_seen = []
+    for display in displays():
+        env = dict(os.environ, DISPLAY=display)
+        with tempfile.TemporaryFile() as errors:
+            try:
+                result = subprocess.run(args, input=data, env=env,
+                                        stdout=subprocess.DEVNULL, stderr=errors,
+                                        timeout=5)
+            except subprocess.TimeoutExpired:
+                errors_seen.append(f"{display}: X11 clipboard timed out")
+                continue
+            except OSError as error:
+                fail(f"Could not run xclip: {error}")
+            if result.returncode == 0:
+                return
+            errors.seek(0)
+            detail = errors.read().decode(errors="replace").strip() or "xclip failed"
+            errors_seen.append(f"{display}: {detail}")
+    detail = "; ".join(errors_seen) or "No X11 DISPLAY available"
+    fail(f"{detail}. Reconnect with ssh -Y and reattach tmux.")
+
+
+if __name__ == "__main__":
+    main()

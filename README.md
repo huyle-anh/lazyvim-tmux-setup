@@ -19,6 +19,8 @@ nvim
 Existing Neovim processes do not load the updated keymaps automatically.
 
 - For clipboard copying over SSH, use `ssh -Y` with working X11 forwarding.
+  If a saved DISPLAY stops working, copying retries displays recorded by tmux.
+  A working X11 connection and local clipboard sharing are still required.
 - For Copilot, run `:Copilot auth`. Select a Nerd Font in your local terminal for icons.
 
 ### Update

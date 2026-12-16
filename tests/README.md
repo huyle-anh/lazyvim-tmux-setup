@@ -40,3 +40,15 @@ alternative, and prefix + Esc sending a literal backtick to the shell.
 F6 fullscreen checks use real Neovim windows and tmux: resize/restore, resizing
 the editor while fullscreen, Ctrl+/ hide/show retention, unchanged terminal
 channel/session, independent terminal geometry and bottom-split restoration.
+
+Clipboard regression tests cover stale DISPLAY fallback through known tmux
+servers, unchanged selection bytes on retry, timeouts, read-only checks and
+actionable errors when no display works and visible tmux failure messages.
+Those unit tests use mocked X11/tmux commands.
+
+`RUN_TMUX_TESTS=1` also sends real mouse press/drag/release events through a
+tmux PTY in vi and emacs copy modes. `RUN_NVIM_TESTS=1` verifies mouse release
+in a real Neovim TUI, both directly in a terminal and through nested tmux.
+These mouse tests capture the selection with a fake xclip executable and verify
+that input resumes; they do not change the working clipboard. They do not
+verify the local Windows/X11 server clipboard integration or Ctrl+V.
