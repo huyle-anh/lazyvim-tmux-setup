@@ -1,0 +1,30 @@
+diff --git a/.tmux.conf b/.tmux.conf
+index 0e870e8..b4322c5 100644
+--- a/.tmux.conf
++++ b/.tmux.conf
+@@ -82,6 +82,8 @@ bind - split-window -v
+ bind _ split-window -h
+ 
+ # pane navigation
++#bind-key -r -T prefix Left select-pane -L
++#bind-key -r -T prefix Right select-pane -R
+ bind -r h select-pane -L  # move left
+ bind -r j select-pane -D  # move down
+ bind -r k select-pane -U  # move up
+@@ -93,10 +95,14 @@ bind < swap-pane -U       # swap current pane with the previous one
+ bind + run "cut -c3- '#{TMUX_CONF}' | sh -s _maximize_pane '#{session_name}' '#D'"
+ 
+ # pane resizing
+-bind -r H resize-pane -L 2
++unbind -T prefix Left
++unbind -T prefix Right
++#bind -r H resize-pane -L 200
++bind -r PageDown resize-pane -L 500
+ bind -r J resize-pane -D 2
+ bind -r K resize-pane -U 2
+-bind -r L resize-pane -R 2
++#bind -r L resize-pane -R 20
++bind -r PageUp resize-pane -R 100
+ 
+ # window navigation
+ unbind n

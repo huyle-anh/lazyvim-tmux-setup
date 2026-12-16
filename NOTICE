@@ -1,0 +1,4 @@
+Neovim configuration is based on LazyVim starter (Apache-2.0); its LICENSE is retained.
+Oh My Tmux is vendored with its original MIT/WTFPLv2 headers and license files.
+Installer and helper additions are provided under Apache-2.0.
+No login tokens, SSH keys, Codex history or editor caches are included.

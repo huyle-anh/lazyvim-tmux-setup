@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+"""Switch sessions, including immediately after a new client attaches."""
+import subprocess
+import sys
+
+command = ["tmux", "-L", "lazyvim"]
+client = sys.argv[1]
+
+
+def tmux(*args):
+    return subprocess.check_output(command + list(args), text=True).rstrip("\n")
+
+
+clients = tmux("list-clients", "-F",
+               "#{client_name}\t#{session_id}\t#{?client_last_session,1,0}")
+context = None
+for row in clients.splitlines():
+    name, current, previous = row.split("\t")
+    if name == client:
+        context = (current, previous)
+        break
+if context is None:
+    sys.exit(0)
+current, previous = context
+if previous == "1":
+    subprocess.run(command + ["switch-client", "-c", client, "-l"], check=True)
+else:
+    sessions = tmux("list-sessions", "-F",
+                    "#{session_id}\t#{session_last_attached}\t#{session_activity}\t#{session_created}")
+    candidates = []
+    for row in sessions.splitlines():
+        session_id, attached, activity, created = row.split("\t")
+        if session_id != current:
+            candidates.append((int(attached or 0), int(activity or 0), int(created or 0),
+                               int(session_id[1:]), session_id))
+    if candidates:
+        target = max(candidates)[-1]
+        subprocess.run(command + ["switch-client", "-c", client, "-t", target], check=True)
+    else:
+        subprocess.run(command + ["display-message", "-c", client,
+                                 "No other tmux session to switch to"], check=True)

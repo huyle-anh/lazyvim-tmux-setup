@@ -1,0 +1,65 @@
+{
+  "neovim": {
+    "version": "0.12.6",
+    "assets": {
+      "x86_64": {
+        "url": "https://github.com/neovim/neovim/releases/download/v0.12.6/nvim-linux-x86_64.tar.gz",
+        "sha256": "474430d53e6264f6d6dd18db42d6dc9df3a1b56ca9e88a325bbf860e1a811d87",
+        "directory": "nvim-linux-x86_64"
+      },
+      "aarch64": {
+        "url": "https://github.com/neovim/neovim/releases/download/v0.12.6/nvim-linux-arm64.tar.gz",
+        "sha256": "8f1f64a0bdb97247034038c3823c6cbad5bdf9ecd5751b85494b71c3ee04c815",
+        "directory": "nvim-linux-arm64"
+      }
+    },
+    "binaries": [
+      "nvim"
+    ]
+  },
+  "node": {
+    "version": "24.22.1",
+    "assets": {
+      "x86_64": {
+        "url": "https://nodejs.org/dist/v24.22.1/node-v24.22.1-linux-x64.tar.xz",
+        "sha256": "6c172a9ab6718f7b801fb5a7bd486af2ee5e32758086a04b84fcce2aa77095e6",
+        "directory": "node-v24.22.1-linux-x64"
+      },
+      "aarch64": {
+        "url": "https://nodejs.org/dist/v24.22.1/node-v24.22.1-linux-arm64.tar.xz",
+        "sha256": "dbabf7a1cbf947e6059ffad2c27b80041db97dea1e553b62afdee7f13fca336e",
+        "directory": "node-v24.22.1-linux-arm64"
+      }
+    },
+    "binaries": [
+      "node",
+      "npm",
+      "npx"
+    ]
+  },
+  "sources": [
+    "https://github.com/neovim/neovim/releases/expanded_assets/v0.12.6",
+    "https://nodejs.org/dist/v24.22.1/SHASUMS256.txt",
+    "https://github.com/tree-sitter/tree-sitter/releases/expanded_assets/v0.27.1"
+  ],
+  "tree-sitter": {
+    "version": "0.27.1",
+    "binaries": [
+      "tree-sitter"
+    ],
+    "assets": {
+      "x86_64": {
+        "url": "https://github.com/tree-sitter/tree-sitter/releases/download/v0.27.1/tree-sitter-linux-x64.gz",
+        "sha256": "d01042f94ba3d6827ddc9788e235f75d8366431be42bdf90ade534d960c98b7d",
+        "directory": "tree-sitter",
+        "format": "gzip"
+      },
+      "aarch64": {
+        "url": "https://github.com/tree-sitter/tree-sitter/releases/download/v0.27.1/tree-sitter-linux-arm64.gz",
+        "sha256": "404be5d54a4955571c4067c21d4699660eab3a534cefb0659341b207f7139ec5",
+        "directory": "tree-sitter",
+        "format": "gzip"
+      }
+    }
+  }
+}

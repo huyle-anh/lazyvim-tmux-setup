@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Real tmux client verification in a different HOME/XDG/socket namespace."""
+import os
+from pathlib import Path
+import pty
+import select
+import shutil
+import subprocess as s
+import tempfile
+import time
+import unittest
+
+REPO = Path(__file__).resolve().parents[1]
+
+
+@unittest.skipUnless(os.environ.get('RUN_TMUX_TESTS') == '1' and shutil.which('tmux'),
+                     'Set RUN_TMUX_TESTS=1 to run the real terminal integration test')
+class TmuxTests(unittest.TestCase):
+    def test_portable_terminal_and_sessions(self):
+        with tempfile.TemporaryDirectory(prefix='portable-editor-') as directory:
+            root = Path(directory)
+            home = root / 'quoted user'
+            home.mkdir()
+            sockets = root / 'sockets'
+            sockets.mkdir(mode=0o700)
+            env = {k: v for k, v in os.environ.items() if not k.startswith(('XDG_', 'TMUX', 'NVIM'))}
+            env.update(HOME=str(home), XDG_CONFIG_HOME=str(home / 'xdg config'),
+                       XDG_DATA_HOME=str(home / 'xdg data'), XDG_STATE_HOME=str(home / 'xdg state'),
+                       TMUX_TMPDIR=str(sockets), TERM='xterm-256color')
+            env.update(NVIM='/tmp/parent-neovim', NVIM_LISTEN_ADDRESS='/tmp/parent-neovim',
+                       VIM='/tmp/parent-neovim', VIMRUNTIME='/tmp/parent-neovim-runtime',
+                       EDITOR='nvim --server /tmp/parent-neovim', VISUAL='nvim --remote',
+                       GIT_EDITOR='nvim --remote-wait', GIT_SEQUENCE_EDITOR='nvim --remote-wait')
+            s.run([str(REPO / 'setup.sh'), '--no-system-deps', '--skip-tools', '--skip-plugins'],
+                  env=env, stdout=s.DEVNULL, check=True)
+            master = child = None
+            output = bytearray()
+
+            def tm(*args, check=True):
+                result = s.run(['tmux', '-L', 'lazyvim', *args], env=env, capture_output=True, text=True)
+                if check:
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                return result.stdout.strip()
+
+            def pump():
+                ready, _, _ = select.select([master], [], [], .05)
+                if ready:
+                    try:
+                        output.extend(os.read(master, 65536))
+                    except OSError:
+                        pass
+
+            def until(predicate):
+                end = time.monotonic() + 5
+                while time.monotonic() < end:
+                    if predicate():
+                        return
+                    pump()
+                self.fail('Timed out: ' + output[-500:].decode(errors='replace'))
+
+            def send(data):
+                os.write(master, data)
+                # Allow tmux to redraw before the next command/prefix.
+                end = time.monotonic() + .15
+                while time.monotonic() < end:
+                    pump()
+
+            try:
+                child, master = pty.fork()
+                if child == 0:
+                    os.execve(str(home / '.local/bin/lazyvim-tmux'),
+                              [str(home / '.local/bin/lazyvim-tmux')], env)
+                send(b'printf "PLAIN:%s\\n" "${TMUX:-none}"\r')
+                until(lambda: b'PLAIN:none' in output)
+                fields = ('NVIM', 'NVIM_LISTEN_ADDRESS', 'VIM', 'VIMRUNTIME',
+                          'EDITOR', 'VISUAL', 'GIT_EDITOR', 'GIT_SEQUENCE_EDITOR')
+                command = "printf 'EDITOR_ENV:" + '/'.join(['%s'] * len(fields)) + "\\n' "
+                command += ' '.join('"${' + name + '-unset}"' for name in fields) + '\r'
+                expected = ('EDITOR_ENV:' + '/'.join(['unset'] * len(fields))).encode()
+                send(command.encode())
+                until(lambda: expected in output)
+                send(b'tmux new -s one\r')
+                until(lambda: tm('list-clients', '-F', '#{session_name}', check=False) == 'one')
+                self.assertEqual(tm('show-options', '-g', 'prefix'), 'prefix `')
+                self.assertEqual(tm('show-options', '-g', 'prefix2'), 'prefix2 C-a')
+                tm('new-session', '-d', '-s', 'two')
+                send(b'`\t')
+                until(lambda: tm('list-clients', '-F', '#{session_name}') == 'two')
+                send(b'tmux attach -t one\r')
+                until(lambda: tm('list-clients', '-F', '#{session_name}') == 'one')
+                self.assertNotIn(b'sessions should be nested', output)
+                self.assertEqual(len(tm('list-clients').splitlines()), 1)
+                for name in fields:
+                    tm('set-environment', '-g', name, 'stale-parent-editor')
+                    tm('set-environment', '-t', 'one', name, 'stale-parent-editor')
+                send(b'`%')
+                until(lambda: len(tm('list-panes').splitlines()) == 2)
+                output.clear()
+                send(command.encode())
+                until(lambda: expected.decode() in ''.join(tm('capture-pane', '-p').split()))
+                send(b'printf "EDITOR_PICK:%s\\n" "$(git -c core.editor=vim var GIT_EDITOR)"\r')
+                until(lambda: b'EDITOR_PICK:vim' in output)
+                right = tm('display-message', '-p', '#{pane_id}')
+                send(b'`\x1b[D')
+                self.assertNotEqual(tm('display-message', '-p', '#{pane_id}'), right)
+                send(b'`\x1b[C')
+                self.assertEqual(tm('display-message', '-p', '#{pane_id}'), right)
+                self.assertIn('paste-buffer -p', tm('list-keys', '-T', 'prefix', 'p'))
+                self.assertIn('lazyvim-copy-clipboard', tm('list-keys', '-T', 'copy-mode', 'MouseDragEnd1Pane'))
+                send(b'`d')
+                until(lambda: tm('list-clients', '-F', '#{session_name}') == '')
+                send(b'exit\r')
+                _, status = os.waitpid(child, 0)
+                self.assertEqual(os.waitstatus_to_exitcode(status), 0)
+                child = None
+                self.assertEqual(set(tm('list-sessions', '-F', '#{session_name}').splitlines()), {'one', 'two'})
+            finally:
+                s.run(['tmux', '-L', 'lazyvim', 'kill-server'], env=env, stdout=s.DEVNULL, stderr=s.DEVNULL)
+                if master is not None:
+                    os.close(master)
+                if child is not None:
+                    os.waitpid(child, 0)
+                time.sleep(.2)
+
+
+if __name__ == '__main__':
+    unittest.main()

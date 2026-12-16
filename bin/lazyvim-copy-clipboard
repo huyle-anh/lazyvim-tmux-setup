@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+"""Copy stdin through the active SSH X11 display."""
+import os
+import subprocess
+import sys
+import tempfile
+
+env = os.environ.copy()
+if not env.get("DISPLAY"):
+    result = subprocess.run(["tmux", "show-environment", "DISPLAY"],
+                            capture_output=True, text=True)
+    if result.returncode == 0 and result.stdout.startswith("DISPLAY="):
+        env["DISPLAY"] = result.stdout.strip().split("=", 1)[1]
+if not env.get("DISPLAY"):
+    sys.exit("No X11 DISPLAY; reconnect with ssh -Y and reattach tmux.")
+args = ["xclip", "-selection", "clipboard"]
+check = "--check" in sys.argv
+args += ["-o", "-target", "TARGETS"] if check else ["-i"]
+with tempfile.TemporaryFile() as errors:
+    try:
+        result = subprocess.run(args, input=None if check else sys.stdin.buffer.read(),
+                                env=env, stdout=subprocess.DEVNULL, stderr=errors,
+                                timeout=5)
+    except subprocess.TimeoutExpired:
+        sys.exit("X11 clipboard timed out; reconnect with ssh -Y.")
+    if result.returncode != 0:
+        errors.seek(0)
+        sys.exit(errors.read().decode(errors="replace").strip() or "xclip failed")

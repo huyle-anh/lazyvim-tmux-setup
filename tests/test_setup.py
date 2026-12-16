@@ -1,0 +1,106 @@
+# SPDX-License-Identifier: Apache-2.0
+import hashlib
+import importlib.util
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+REPO = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location('setup', REPO / 'scripts/setup.py')
+setup = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(setup)
+
+
+class SetupTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory(prefix='editor-setup-test-')
+        self.addCleanup(self.directory.cleanup)
+        self.root = Path(self.directory.name)
+        self.home = self.root / 'different user'
+        self.home.mkdir()
+        self.env = os.environ.copy()
+        for key in tuple(self.env):
+            if key.startswith(('XDG_', 'TMUX', 'NVIM')):
+                self.env.pop(key)
+        self.env.update(HOME=str(self.home), XDG_CONFIG_HOME=str(self.home / 'custom config'),
+                        XDG_DATA_HOME=str(self.home / 'custom data'), XDG_STATE_HOME=str(self.home / 'custom state'))
+
+    def install(self, *args, check=True):
+        return subprocess.run([str(REPO / 'setup.sh'), '--no-system-deps', '--skip-tools', *args],
+                              env=self.env, text=True, capture_output=True, check=check)
+
+    def manifests(self):
+        return sorted((self.home / 'custom state/lazyvim-tmux-setup/backups').glob('*/manifest.json'))
+
+    def test_backup_idempotence_and_restore(self):
+        nvim = self.home / 'custom config/nvim'
+        nvim.mkdir(parents=True)
+        (nvim / 'old.lua').write_text('old editor\n')
+        bashrc = self.home / '.bashrc'
+        bashrc.write_text('# personal aliases\nalias keepme=true\n')
+        (self.home / '.tmux.conf').write_text('old tmux\n')
+        self.install('--skip-plugins')
+        self.assertEqual(len(self.manifests()), 1)
+        self.assertFalse((nvim / 'old.lua').exists())
+        self.assertTrue((nvim / 'lua/config/autocmds.lua').exists())
+        self.assertNotIn('code_input_title', (nvim / 'lua/config/autocmds.lua').read_text())
+        self.assertIn('alias keepme=true', bashrc.read_text())
+        self.assertEqual(bashrc.read_text().count(setup.BEGIN), 1)
+        self.assertTrue((self.home / '.tmux.conf').is_symlink())
+        self.assertIn(str(self.home), (self.home / 'custom config/tmux/lazyvim.conf').read_text())
+        self.assertNotIn('/home/', (self.home / 'custom config/tmux/lazyvim.conf').read_text())
+        self.install('--skip-plugins')
+        self.assertEqual(len(self.manifests()), 1, 'Identical rerun must not create backups')
+        subprocess.run([str(REPO / 'setup.sh'), '--restore', str(self.manifests()[0])],
+                       env=self.env, capture_output=True, check=True)
+        self.assertEqual((nvim / 'old.lua').read_text(), 'old editor\n')
+        self.assertEqual(bashrc.read_text(), '# personal aliases\nalias keepme=true\n')
+        self.assertEqual((self.home / '.tmux.conf').read_text(), 'old tmux\n')
+        self.assertFalse((self.home / '.local/bin/lazyvim-tmux').exists())
+
+    def test_failed_plugin_restore_rolls_back_configuration(self):
+        nvim = self.home / 'custom config/nvim'
+        nvim.mkdir(parents=True)
+        (nvim / 'precious.lua').write_text('preserve this')
+        fake = self.root / 'bin'
+        fake.mkdir()
+        executable = fake / 'nvim'
+        executable.write_text('#!/bin/sh\nexit 47\n')
+        executable.chmod(0o755)
+        self.env['PATH'] = str(fake) + os.pathsep + self.env['PATH']
+        result = self.install(check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('restoring replaced configuration', result.stderr)
+        self.assertEqual((nvim / 'precious.lua').read_text(), 'preserve this')
+        self.assertFalse((nvim / 'init.lua').exists())
+        self.assertFalse((self.home / '.tmux.conf').exists())
+
+    def test_zero_exit_with_plugin_config_error_is_not_success(self):
+        fake = self.root / 'bin'
+        fake.mkdir()
+        executable = fake / 'nvim'
+        executable.write_text('#!/bin/sh\nprintf "Failed to run config for a plugin\\n"\nexit 0\n')
+        executable.chmod(0o755)
+        self.env['PATH'] = str(fake) + os.pathsep + self.env['PATH']
+        result = self.install(check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Plugin setup failed', result.stderr)
+        self.assertFalse((self.home / 'custom config/nvim/init.lua').exists())
+
+    def test_bad_download_digest_never_installs_asset(self):
+        source = self.root / 'asset'
+        source.write_bytes(b'not the expected binary')
+        target = self.root / 'cache/asset'
+        with self.assertRaisesRegex(RuntimeError, 'Checksum mismatch'):
+            setup.fetch(source.as_uri(), target, '0' * 64)
+        self.assertFalse(target.exists())
+        self.assertFalse(target.with_suffix('.part').exists())
+        setup.fetch(source.as_uri(), target, hashlib.sha256(source.read_bytes()).hexdigest())
+        self.assertEqual(target.read_bytes(), source.read_bytes())
+
+
+if __name__ == '__main__':
+    unittest.main()

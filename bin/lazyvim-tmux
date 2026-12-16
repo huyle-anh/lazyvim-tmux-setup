@@ -1,0 +1,19 @@
+#!/bin/bash
+# Keep the terminal's tmux independent from a surrounding tmux client.
+if [ -z "${DISPLAY:-}" ]; then
+  forwarded_display=$(command tmux show-environment DISPLAY 2>/dev/null) || forwarded_display=
+  case "$forwarded_display" in
+    DISPLAY=*) export DISPLAY="${forwarded_display#DISPLAY=}" ;;
+  esac
+  unset forwarded_display
+fi
+unset TMUX TMUX_PANE TMUX_PROGRAM TMUX_SOCKET TMUX_CONF TMUX_CONF_LOCAL
+# Let Bash and Git choose their own editors, without a parent Neovim endpoint.
+unset NVIM NVIM_LISTEN_ADDRESS VIM VIMRUNTIME
+unset EDITOR VISUAL GIT_EDITOR GIT_SEQUENCE_EDITOR
+
+source "${XDG_CONFIG_HOME:-$HOME/.config}/tmux/lazyvim-shell.bash"
+
+# Each new terminal starts in Bash; tmux sessions are attached explicitly.
+# Hiding a terminal in Neovim preserves its existing shell and tmux client.
+exec /bin/bash -i
