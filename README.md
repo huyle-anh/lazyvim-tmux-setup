@@ -43,6 +43,7 @@ Keys separated by "then" are pressed sequentially. The LazyVim leader is Space.
 | Keys | Action |
 |---|---|
 | Ctrl+/ | Show or hide the terminal |
+| F6 in the terminal | Toggle fullscreen; press again to restore its previous size |
 | Space, then `f`, then `t` | Open a terminal at the project root |
 | Space, then `f`, then `T` | Open a terminal in the current directory |
 | Ctrl+\, then Ctrl+N | Enter the outer Neovim's terminal Normal mode |
@@ -50,7 +51,8 @@ Keys separated by "then" are pressed sequentially. The LazyVim leader is Space.
 | Select text and release the mouse | Copy the selection |
 
 A new terminal starts in Bash. Hiding it preserves its shell and any attached
-session. Vim and Git editors inside the terminal handle Esc, `:w`, and `:wq` themselves.
+session. Vim and Git editors inside the terminal handle Esc, `:w`, and `:wq`
+themselves. Fullscreen keeps the same shell and tmux session.
 
 ### tmux inside LazyVim
 

@@ -1,0 +1,80 @@
+-- SPDX-License-Identifier: Apache-2.0
+vim.opt.rtp:prepend(vim.env.SNACKS_TEST_DIR)
+local spec = dofile(vim.env.FULLSCREEN_TEST_ROOT .. '/config/nvim/lua/plugins/terminal.lua')[1]
+require('snacks').setup(vim.tbl_deep_extend('force', { terminal = { enabled = true } }, spec.opts))
+dofile(vim.env.FULLSCREEN_TEST_ROOT .. '/config/nvim/lua/config/keymaps.lua')
+vim.o.columns, vim.o.lines = 120, 40
+assert(vim.tbl_isempty(vim.fn.maparg('<F6>', 'n', false, true)), 'F6 leaked outside terminal buffers')
+local launcher = vim.fn.expand('~/.local/bin/lazyvim-tmux')
+local cmd = { launcher }
+local toggle = vim.fn.maparg('<C-/>', 'n', false, true)
+toggle.callback()
+local terminal = Snacks.terminal.get(cmd, { cwd = vim.fn.getcwd() })
+local buf, channel = terminal.buf, vim.bo[terminal.buf].channel
+local original = vim.api.nvim_win_get_config(terminal.win)
+local original_window = terminal.win
+local mapping = vim.fn.maparg('<F6>', 't', false, true)
+assert(mapping.buffer == 1 and mapping.desc == 'Toggle terminal fullscreen')
+assert(vim.fn.maparg('<F6>', 'n', false, true).buffer == 1)
+local function assert_job()
+  assert(terminal.buf == buf and vim.bo[buf].channel == channel, 'Fullscreen replaced the terminal job')
+  assert(vim.fn.jobwait({ channel }, 0)[1] == -1, 'Terminal process stopped')
+end
+local function assert_full(win)
+  local config = vim.api.nvim_win_get_config(win.win)
+  assert(config.relative == 'editor')
+  assert(config.width == vim.o.columns and config.height == vim.o.lines, vim.inspect(config))
+  assert(config.row == 0 and config.col == 0)
+end
+mapping.callback()
+assert_full(terminal)
+assert(terminal.win == original_window, 'Floating toggle replaced the window')
+assert_job()
+vim.o.columns, vim.o.lines = 140, 44
+vim.api.nvim_exec_autocmds('VimResized', {})
+assert_full(terminal)
+vim.api.nvim_chan_send(channel, 'tmux attach -t fullscreen\n')
+assert(vim.wait(3000, function()
+  local result = vim.fn.system({ 'tmux', '-L', 'lazyvim', 'list-clients', '-F', '#{session_name}' })
+  return vim.v.shell_error == 0 and vim.trim(result) == 'fullscreen'
+end), 'Could not attach test session')
+toggle.callback()
+assert(not terminal:win_valid())
+toggle.callback()
+assert_full(terminal)
+assert_job()
+assert(#Snacks.terminal.list() == 1, 'Hiding created another terminal')
+vim.fn.maparg('<F6>', 't', false, true).callback()
+local restored = vim.api.nvim_win_get_config(terminal.win)
+for _, field in ipairs({ 'relative', 'row', 'col', 'width', 'height', 'anchor', 'border' }) do
+  assert(vim.deep_equal(restored[field], original[field]), field .. ': ' .. vim.inspect(restored))
+end
+assert_job()
+local clients = vim.fn.system({ 'tmux', '-L', 'lazyvim', 'list-clients', '-F', '#{session_name}' })
+assert(vim.trim(clients) == 'fullscreen', 'Fullscreen changed the tmux session')
+
+-- A second terminal has its own geometry; splits can also restore their layout.
+local other = Snacks.terminal.focus(cmd, {
+  cwd = vim.fn.getcwd(), env = { FULLSCREEN_CASE = 'split' },
+  win = { position = 'bottom', height = 12 },
+})
+assert(not other:is_floating())
+local second_buf, second_channel = other.buf, vim.bo[other.buf].channel
+local split_height = vim.api.nvim_win_get_height(other.win)
+local second_mapping = vim.fn.maparg('<F6>', 't', false, true)
+second_mapping.callback()
+assert_full(other)
+assert(vim.api.nvim_win_get_config(terminal.win).width == original.width, 'Second terminal altered the first')
+second_mapping.callback()
+assert(not other:is_floating() and vim.api.nvim_win_get_height(other.win) == split_height)
+assert(other.buf == second_buf and vim.bo[other.buf].channel == second_channel)
+assert(vim.fn.jobwait({ second_channel }, 0)[1] == -1)
+vim.api.nvim_chan_send(second_channel, 'exit\n')
+assert(vim.wait(1500, function() return vim.fn.jobwait({ second_channel }, 0)[1] ~= -1 end))
+
+local tty = vim.api.nvim_get_chan_info(channel).pty
+vim.fn.system({ 'tmux', '-L', 'lazyvim', 'detach-client', '-t', tty })
+assert(vim.v.shell_error == 0)
+vim.api.nvim_chan_send(channel, 'exit\n')
+assert(vim.wait(1500, function() return vim.fn.jobwait({ channel }, 0)[1] ~= -1 end))
+print('PASS: fullscreen/restore, resize, Ctrl+/ retention, tmux session, per-terminal state and split layout')

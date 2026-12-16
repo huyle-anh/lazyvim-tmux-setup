@@ -36,3 +36,7 @@ Editor isolation regression coverage:
 
 Prefix integration checks include double-backtick session switching, the Tab
 alternative, and prefix + Esc sending a literal backtick to the shell.
+
+F6 fullscreen checks use real Neovim windows and tmux: resize/restore, resizing
+the editor while fullscreen, Ctrl+/ hide/show retention, unchanged terminal
+channel/session, independent terminal geometry and bottom-split restoration.
