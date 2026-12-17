@@ -91,6 +91,7 @@ class TmuxTests(unittest.TestCase):
                 until(lambda: expected in output)
                 send(b'tmux new -s one\r')
                 until(lambda: tm('list-clients', '-F', '#{session_name}', check=False) == 'one')
+                self.assertNotIn('Tmux sessions', tm('capture-pane', '-p'))
                 self.assertEqual(tm('show-options', '-g', 'prefix'), 'prefix `')
                 self.assertEqual(tm('show-options', '-g', 'prefix2'), 'prefix2 C-a')
                 tm('new-session', '-d', '-s', 'two')
@@ -150,8 +151,47 @@ class TmuxTests(unittest.TestCase):
                 self.assertEqual(os.waitstatus_to_exitcode(status), 0)
                 child = None
                 self.assertEqual(set(tm('list-sessions', '-F', '#{session_name}').splitlines()), {'one', 'two'})
+                os.close(master)
+                master = None
+
+                def verify_summary(arguments, expected, unexpected):
+                    nonlocal child, master
+                    output.clear()
+                    child, master = pty.fork()
+                    if child == 0:
+                        os.execve(arguments[0], arguments, env)
+                    send(b'printf "SUMMARY_READY\\n"\r')
+                    notice = b'Tmux sessions\r\n' if expected else b'Tmux sessions: none'
+                    until(lambda: b'SUMMARY_READY\r\n' in output and notice in output)
+                    self.assertEqual(output.count(notice), 1)
+                    for name in expected:
+                        self.assertIn(b'\xe2\x94\x82 ' + name.encode() + b' ', output)
+                    for name in unexpected:
+                        self.assertNotIn(b'\xe2\x94\x82 ' + name.encode() + b' ', output)
+                    send(b'source "$HOME/.bashrc"; printf "SUMMARY_RESOURCED\\n"\r')
+                    until(lambda: b'SUMMARY_RESOURCED\r\n' in output)
+                    self.assertEqual(output.count(notice), 1)
+                    send(b'exit\r')
+                    _, status = os.waitpid(child, 0)
+                    child = None
+                    self.assertEqual(os.waitstatus_to_exitcode(status), 0)
+                    os.close(master)
+                    master = None
+
+                s.run(['tmux', '-L', 'default', '-f', '/dev/null', 'new-session', '-d', '-s', 'outside'],
+                      env=env, check=True)
+                verify_summary([str(home / '.local/bin/lazyvim-tmux')], ('one', 'two'), ('outside',))
+                env.pop('BASH_FUNC_tmux%%', None)
+                verify_summary(['/bin/bash', '--noprofile', '--rcfile', str(home / '.bashrc'), '-i'],
+                               ('outside',), ('one', 'two'))
+                s.run(['tmux', '-L', 'default', 'kill-server'], env=env, check=True)
+                verify_summary(['/bin/bash', '--noprofile', '--rcfile', str(home / '.bashrc'), '-i'],
+                               (), ('one', 'two', 'outside'))
+                s.run(['tmux', '-L', 'lazyvim', 'kill-server'], env=env, check=True)
+                verify_summary([str(home / '.local/bin/lazyvim-tmux')], (), ('one', 'two', 'outside'))
             finally:
                 s.run(['tmux', '-L', 'lazyvim', 'kill-server'], env=env, stdout=s.DEVNULL, stderr=s.DEVNULL)
+                s.run(['tmux', '-L', 'default', 'kill-server'], env=env, stdout=s.DEVNULL, stderr=s.DEVNULL)
                 if master is not None:
                     os.close(master)
                 if child is not None:

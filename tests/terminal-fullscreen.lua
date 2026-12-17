@@ -11,6 +11,10 @@ local toggle = vim.fn.maparg('<C-/>', 'n', false, true)
 toggle.callback()
 local terminal = Snacks.terminal.get(cmd, { cwd = vim.fn.getcwd() })
 local buf, channel = terminal.buf, vim.bo[terminal.buf].channel
+assert(vim.wait(2000, function()
+  local text = table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), '\n')
+  return text:find('Tmux sessions', 1, true) ~= nil and text:find('│ fullscreen ', 1, true) ~= nil
+end), 'A fresh Snacks terminal did not display existing tmux sessions')
 local original = vim.api.nvim_win_get_config(terminal.win)
 local original_window = terminal.win
 local mapping = vim.fn.maparg('<F6>', 't', false, true)

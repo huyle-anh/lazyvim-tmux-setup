@@ -66,3 +66,12 @@ Starship verification:
   repeated Bash activation without duplicate prompt hooks are also covered.
 - Starship 1.28.0 release checksums were verified for Linux x86_64 and ARM64.
   The x86_64 executable was run; the ARM64 executable was not run.
+
+Session startup summaries are checked for one-time output, repeated sourcing,
+empty-server notices, noninteractive shells, redirected output and suppression
+inside tmux. Normal shells list only the outer server and LazyVim lists only
+its dedicated server. Tests ensure that an empty server does not fall back to
+the other server. These cases are also checked with real tmux servers and PTYs.
+
+Session tables are checked for long and wide-character names, right-aligned
+window counts, attached/detached labels and no extra blank lines.

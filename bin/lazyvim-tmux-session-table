@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Render tmux session records as a compact table."""
+import sys
+import unicodedata
+
+
+def display_width(text):
+    return sum(0 if unicodedata.combining(char) else
+               2 if unicodedata.east_asian_width(char) in ('W', 'F') else 1
+               for char in text)
+
+
+def main():
+    rows = [line.rstrip('\n').rsplit('\t', 2) for line in sys.stdin if line.strip()]
+    if not rows:
+        print('Tmux sessions: none')
+        return
+    headers = ['Session', 'Windows', 'Status']
+    widths = [max(display_width(row[column]) for row in [headers, *rows])
+              for column in range(3)]
+
+    def border(left, middle, right):
+        print(left + middle.join('─' * (width + 2) for width in widths) + right)
+
+    def row(values):
+        cells = []
+        for column, value in enumerate(values):
+            spaces = ' ' * (widths[column] - display_width(value))
+            cells.append(spaces + value if column == 1 else value + spaces)
+        print('│ ' + ' │ '.join(cells) + ' │')
+
+    print('Tmux sessions')
+    border('┌', '┬', '┐')
+    row(headers)
+    border('├', '┼', '┤')
+    for values in rows:
+        row(values)
+    border('└', '┴', '┘')
+
+
+if __name__ == '__main__':
+    main()

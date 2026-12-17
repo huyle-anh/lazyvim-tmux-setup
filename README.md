@@ -61,8 +61,14 @@ Keys separated by "then" are pressed sequentially. The LazyVim leader is Space.
 | Select text and release the mouse | Copy the selection |
 
 A new terminal starts in Bash. Hiding it preserves its shell and any attached
-session. Vim and Git editors inside the terminal handle Esc, `:w`, and `:wq`
-themselves. Fullscreen keeps the same shell and tmux session.
+session. New shells outside tmux show a session table once, with Session,
+Windows and Status columns. Each terminal lists only its own server:
+normal terminals use the outer server, and LazyVim uses its dedicated server.
+An empty server prints `Tmux sessions: none` without looking at another server.
+Shells already inside tmux print nothing. An existing terminal does not rerun
+startup when shown. Ctrl+/ hide/show does not repeat the list. Vim and Git editors inside the
+terminal handle Esc, `:w`, and `:wq` themselves. Fullscreen keeps the same
+shell and tmux session.
 
 ### tmux inside LazyVim
 

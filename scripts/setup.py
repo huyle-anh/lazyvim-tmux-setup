@@ -139,6 +139,7 @@ class Installer:
             'case "${TMUX-}" in',
             '  */lazyvim,*) source ' + shlex.quote(str(self.config / 'tmux/lazyvim-shell.bash')) + ' ;;',
             'esac',
+            'source ' + shlex.quote(str(self.config / 'tmux/tmux-session-summary.bash')),
             'export STARSHIP_CONFIG=' + shlex.quote(str(self.config / 'starship.toml')),
             'case $- in',
             '  *i*) if command -v starship >/dev/null 2>&1; then',
@@ -221,6 +222,7 @@ class Installer:
                     link.symlink_to(target)
                     self.replace(link, self.home / legacy)
                 self.replace(REPO / 'config/lazyvim-shell.bash', self.config / 'tmux/lazyvim-shell.bash')
+                self.replace(REPO / 'config/tmux-session-summary.bash', self.config / 'tmux/tmux-session-summary.bash')
                 for source in sorted((REPO / 'bin').iterdir()):
                     self.replace(source, self.bin / source.name)
                 self.replace(stage / 'bashrc', self.home / '.bashrc')
