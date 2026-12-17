@@ -40,10 +40,14 @@ class FindTests(unittest.TestCase):
         self.log = self.root / 'editor.json'
         self.env = dict(os.environ, PATH=str(self.bin) + os.pathsep + os.environ['PATH'],
                         FIND_LOG=str(self.log), NVIM='parent-neovim', VIMRUNTIME='parent-runtime')
+        self.env.pop('LAZYVIM_FIND_EDITOR', None)
         self.script('bat', 'import sys\n')
-        self.script('vim', 'import os, sys, json\n'
-                    'open(os.environ["FIND_LOG"], "w").write(json.dumps('
-                    '{"args":sys.argv[1:], "cwd":os.getcwd(), "NVIM":os.getenv("NVIM"), "VIMRUNTIME":os.getenv("VIMRUNTIME")}))\n')
+        editor = ('import os, sys, json\n'
+                  'open(os.environ["FIND_LOG"], "w").write(json.dumps('
+                  '{"editor":os.path.basename(sys.argv[0]), "args":sys.argv[1:], "cwd":os.getcwd(), '
+                  '"NVIM":os.getenv("NVIM"), "VIMRUNTIME":os.getenv("VIMRUNTIME")}))\n')
+        self.script('nvim', editor)
+        self.script('vim', editor)
         self.script('fzf', 'import os, sys\n'
                     'if os.getenv("FIND_CANCEL"): sys.exit(130)\n'
                     'data = sys.stdin.buffer.read()\n'
@@ -78,6 +82,7 @@ class FindTests(unittest.TestCase):
     def test_selection_opens_correct_line_in_isolated_editor(self):
         self.run_helper('fs', 'uart_init')
         result = json.loads(self.log.read_text())
+        self.assertEqual(result['editor'], 'nvim')
         self.assertEqual(result['args'], ['+2', '--', './' + self.filename])
         self.assertIsNone(result['NVIM'])
         self.assertIsNone(result['VIMRUNTIME'])
@@ -86,7 +91,9 @@ class FindTests(unittest.TestCase):
         self.env['LAZYVIM_FIND_EDITOR'] = shlex.quote(str(self.bin / 'vim')) + ' -N'
         subprocess.run([str(REPO / 'bin/ff')], cwd=self.work, env=self.env,
                        check=True, capture_output=True)
-        args = json.loads(self.log.read_text())['args']
+        result = json.loads(self.log.read_text())
+        self.assertEqual(result['editor'], 'vim')
+        args = result['args']
         self.assertEqual(args[:3], ['-N', '+1', '--'])
         self.assertEqual(Path(args[3]).name, self.filename)
 

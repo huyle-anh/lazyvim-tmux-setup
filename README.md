@@ -257,7 +257,7 @@ These commands work in a regular terminal, tmux and the LazyVim terminal:
 | `ff -d drivers/` / `fs -w -d drivers/` | Start an interactive search in a specific directory |
 
 Use arrow keys to select, see a colored preview on the right, and press Enter
-to open Vim at the selected line. Esc or Ctrl+C cancels. Searches start in the
+to open LazyVim (`nvim`) at the selected line. Esc or Ctrl+C cancels. Searches start in the
 current directory, respect ignore files, and skip hidden files by default.
 Text search uses smart case: lowercase queries ignore case; uppercase makes
 the search case-sensitive, including with `-w`. Use `-i` to always ignore case.
@@ -271,11 +271,12 @@ ahead of any system fzf on PATH. `--skip-tools` keeps your existing fzf instead.
 To use a different Vim-compatible editor, add this to your own `.bashrc`:
 
 ```bash
-export LAZYVIM_FIND_EDITOR='nvim'
+export LAZYVIM_FIND_EDITOR='vim'
 ```
 
-The default is `vim`, independent of the surrounding LazyVim editor. These
-commands do not change LazyVim's Space `f f` and Space `s g` shortcuts.
+The default is `nvim`, using your installed LazyVim configuration in a separate
+editor process inside the terminal. These commands do not change LazyVim's
+Space `f f` and Space `s g` shortcuts.
 
 ### tmux inside LazyVim
 

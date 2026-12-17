@@ -86,7 +86,7 @@ def main():
         return 0
     parser = argparse.ArgumentParser(prog=mode, description=(
         'Search files' if mode == 'ff' else 'Search literal text with smart case'),
-        epilog='Enter opens Vim at the result; Esc cancels. '
+        epilog='Enter opens LazyVim (nvim) at the result; Esc cancels. '
                'Set LAZYVIM_FIND_EDITOR to select another Vim-compatible editor.')
     parser.add_argument('query', nargs='?', default='', help='initial query; quote text containing spaces')
     parser.add_argument('directory', nargs='?', help='search only below this directory (default: current)')
@@ -150,7 +150,7 @@ def main():
     if not result.stdout.strip():
         return 0
     path, line = unpack(result.stdout.split(b'\t', 1)[0])
-    editor = shlex.split(os.environ.get('LAZYVIM_FIND_EDITOR', 'vim'))
+    editor = shlex.split(os.environ.get('LAZYVIM_FIND_EDITOR', 'nvim'))
     if not editor:
         raise RuntimeError('LAZYVIM_FIND_EDITOR must name a Vim-compatible editor.')
     for key in ('NVIM', 'NVIM_LISTEN_ADDRESS', 'VIM', 'VIMRUNTIME'):

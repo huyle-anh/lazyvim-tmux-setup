@@ -106,7 +106,8 @@ terminated after a bounded grace period. No live user servers are targeted.
 Terminal search tests use real ripgrep on an isolated Git repository to check
 ignored/hidden files, literal smart-case searches and filenames with spaces,
 quotes, colons and Unicode. A fake editor records the selected file/line and
-checks isolation from parent Neovim variables. When fzf and bat are installed,
+checks the default nvim editor, an explicit Vim override and isolation from
+parent Neovim variables. When fzf and bat are installed,
 tests also exercise actual PTY selection, live search reloads, shell quoting
 and colored previews. The installer checks required search packages and doctor
 reports missing fzf or bat/batcat.
