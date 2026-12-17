@@ -4,16 +4,27 @@ return {
 		opts = function(_, dashboard)
 			local theme = require("alpha.themes.dashboard")
 
-			theme.section.header.val = {
-				"██████╗ ███████╗██╗   ██╗",
-				"██╔══██╗██╔════╝██║   ██║",
-				"██║  ██║█████╗  ██║   ██║",
-				"██║  ██║██╔══╝  ╚██╗ ██╔╝",
-				"██████╔╝███████╗ ╚████╔╝ ",
-				"╚═════╝ ╚══════╝  ╚═══╝  ",
+			local header = {
+				"██╗  ██╗ ██╗   ██╗ ██╗   ██╗ ██╗      ███████╗",
+				"██║  ██║ ██║   ██║ ╚██╗ ██╔╝ ██║      ██╔════╝",
+				"███████║ ██║   ██║  ╚████╔╝  ██║      █████╗  ",
+				"██╔══██║ ██║   ██║   ╚██╔╝   ██║      ██╔══╝  ",
+				"██║  ██║ ╚██████╔╝    ██║    ███████╗ ███████╗",
+				"╚═╝  ╚═╝  ╚═════╝     ╚═╝    ╚══════╝ ╚══════╝",
 				"",
-				"     Zephyr Development",
+				"Embedded Systems Engineer",
+				" Embedded Linux · Board Bring-up · Firmware",
+				"Zephyr · NuttX · FreeRTOS",
 			}
+			local width = 0
+			for _, line in ipairs(header) do
+				width = math.max(width, vim.fn.strdisplaywidth(line))
+			end
+			for index, line in ipairs(header) do
+				local padding = math.floor((width - vim.fn.strdisplaywidth(line)) / 2)
+				header[index] = string.rep(" ", padding) .. line
+			end
+			theme.section.header.val = header
 
 			theme.section.buttons.val = {
 				theme.button("f", "  Find file", "<cmd>lua LazyVim.pick()()<cr>"),
@@ -26,10 +37,10 @@ return {
 			}
 
 			theme.section.footer.val = {
-				"LazyVim • clangd • Zephyr",
+				"LazyVim · Embedded Systems",
 			}
 
-			theme.opts.layout[1].val = 5
+			theme.opts.layout[1].val = 3
 
 			return theme
 		end,
