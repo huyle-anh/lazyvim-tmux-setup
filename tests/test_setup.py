@@ -5,8 +5,10 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
 
 REPO = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('setup', REPO / 'scripts/setup.py')
@@ -41,6 +43,8 @@ class SetupTests(unittest.TestCase):
         (nvim / 'old.lua').write_text('old editor\n')
         bashrc = self.home / '.bashrc'
         bashrc.write_text('# personal aliases\nalias keepme=true\n')
+        prompt = self.home / 'custom config/starship.toml'
+        prompt.write_text('old prompt\n')
         (self.home / '.tmux.conf').write_text('old tmux\n')
         self.install('--skip-plugins')
         self.assertEqual(len(self.manifests()), 1)
@@ -49,6 +53,7 @@ class SetupTests(unittest.TestCase):
         self.assertNotIn('code_input_title', (nvim / 'lua/config/autocmds.lua').read_text())
         self.assertIn('alias keepme=true', bashrc.read_text())
         self.assertEqual(bashrc.read_text().count(setup.BEGIN), 1)
+        self.assertEqual(prompt.read_bytes(), (REPO / 'config/starship.toml').read_bytes())
         self.assertTrue((self.home / '.tmux.conf').is_symlink())
         self.assertIn(str(self.home), (self.home / 'custom config/tmux/lazyvim.conf').read_text())
         self.assertNotIn('/home/', (self.home / 'custom config/tmux/lazyvim.conf').read_text())
@@ -58,6 +63,7 @@ class SetupTests(unittest.TestCase):
                        env=self.env, capture_output=True, check=True)
         self.assertEqual((nvim / 'old.lua').read_text(), 'old editor\n')
         self.assertEqual(bashrc.read_text(), '# personal aliases\nalias keepme=true\n')
+        self.assertEqual(prompt.read_text(), 'old prompt\n')
         self.assertEqual((self.home / '.tmux.conf').read_text(), 'old tmux\n')
         self.assertFalse((self.home / '.local/bin/lazyvim-tmux').exists())
 
@@ -100,6 +106,39 @@ class SetupTests(unittest.TestCase):
         self.assertFalse(target.with_suffix('.part').exists())
         setup.fetch(source.as_uri(), target, hashlib.sha256(source.read_bytes()).hexdigest())
         self.assertEqual(target.read_bytes(), source.read_bytes())
+
+    def test_flat_tool_archive_and_link_are_restorable(self):
+        binary = self.root / 'starship'
+        binary.write_text('#!/bin/sh\nexit 0\n')
+        binary.chmod(0o755)
+        archive = self.root / 'starship.tar.gz'
+        with tarfile.open(archive, 'w:gz') as output:
+            output.add(binary, arcname='starship')
+        fixture = self.root / 'fixture'
+        fixture.mkdir()
+        lock = {'starship': {'version': 'test', 'binaries': ['starship'], 'assets': {
+            'x86_64': {'url': archive.as_uri(), 'sha256': hashlib.sha256(archive.read_bytes()).hexdigest(),
+                       'directory': '.', 'bin_directory': '.'}}}}
+        (fixture / 'tools.lock.json').write_text(json.dumps(lock))
+        self.env['XDG_CACHE_HOME'] = str(self.root / 'cache')
+        with patch.dict(os.environ, self.env, clear=True), patch.object(setup, 'REPO', fixture), \
+                patch.object(setup.platform, 'machine', return_value='x86_64'):
+            installer = setup.Installer()
+            stage = self.root / 'stage'
+            stage.mkdir()
+            installer.tools(stage)
+            installer.save()
+            installed = self.home / '.local/bin/starship'
+            self.assertTrue(installed.is_symlink())
+            self.assertEqual(installed.read_bytes(), binary.read_bytes())
+            self.assertTrue(os.access(installed, os.X_OK))
+            second = self.root / 'second-stage'
+            second.mkdir()
+            unchanged = setup.Installer()
+            unchanged.tools(second)
+            self.assertEqual(unchanged.changes, [])
+            setup.restore(self.manifests()[0])
+            self.assertFalse(installed.exists())
 
 
 if __name__ == '__main__':

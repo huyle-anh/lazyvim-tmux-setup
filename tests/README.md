@@ -52,3 +52,17 @@ in a real Neovim TUI, both directly in a terminal and through nested tmux.
 These mouse tests capture the selection with a fake xclip executable and verify
 that input resumes; they do not change the working clipboard. They do not
 verify the local Windows/X11 server clipboard integration or Ctrl+V.
+
+Starship verification:
+
+- The default installer tests cover the flat release archive layout and
+  backup/restore of the prompt configuration and executable link.
+- `RUN_STARSHIP_TESTS=1` enables real prompt rendering and Bash initialization
+  tests. Set `STARSHIP_TEST_BINARY=/path/to/starship` if it is not on PATH.
+  Checks include Git status, commit hashes on branches and detached HEAD,
+  staged/unstaged line counts, Nerd Font symbols, success/error colors and
+  command duration. Identity selection is checked inside/outside tmux over
+  local/SSH environments, with tool modules hidden. XDG paths with spaces and
+  repeated Bash activation without duplicate prompt hooks are also covered.
+- Starship 1.28.0 release checksums were verified for Linux x86_64 and ARM64.
+  The x86_64 executable was run; the ARM64 executable was not run.

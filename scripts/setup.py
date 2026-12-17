@@ -138,6 +138,12 @@ class Installer:
             'export PATH="$HOME/.local/bin:$PATH"',
             'case "${TMUX-}" in',
             '  */lazyvim,*) source ' + shlex.quote(str(self.config / 'tmux/lazyvim-shell.bash')) + ' ;;',
+            'esac',
+            'export STARSHIP_CONFIG=' + shlex.quote(str(self.config / 'starship.toml')),
+            'case $- in',
+            '  *i*) if command -v starship >/dev/null 2>&1; then',
+            '         eval "$(starship init bash)"',
+            '       fi ;;',
             'esac', END,
         ])
         bashrc = self.home / '.bashrc'
@@ -166,7 +172,8 @@ class Installer:
                 continue
             asset = tool['assets'][architecture]
             destination = self.data / 'lazyvim-tmux-setup/tools' / f'{name}-{tool["version"]}-{architecture}'
-            executable = destination / asset['directory'] / 'bin' / tool['binaries'][0]
+            binary_directory = Path(asset['directory']) / asset.get('bin_directory', 'bin')
+            executable = destination / binary_directory / tool['binaries'][0]
             if not executable.exists():
                 archive = cache / asset['url'].rsplit('/', 1)[-1]
                 print('Fetching verified tool:', name, tool['version'], flush=True)
@@ -174,14 +181,14 @@ class Installer:
                 unpack = stage / name
                 unpack.mkdir()
                 if asset.get('format') == 'gzip':
-                    binary = unpack / asset['directory'] / 'bin' / tool['binaries'][0]
+                    binary = unpack / binary_directory / tool['binaries'][0]
                     binary.parent.mkdir(parents=True)
                     with gzip.open(archive, 'rb') as source, binary.open('wb') as target:
                         shutil.copyfileobj(source, target)
                     binary.chmod(0o755)
                 else:
                     extract(archive, unpack)
-                if not (unpack / asset['directory'] / 'bin' / executable.name).is_file():
+                if not (unpack / binary_directory / executable.name).is_file():
                     raise RuntimeError(f'Tool archive lacks expected executable: {executable.name}')
                 self.replace(unpack, destination)
             for binary in tool['binaries']:
@@ -198,6 +205,7 @@ class Installer:
                 if not skip_tools:
                     self.tools(stage)
                 self.replace(stage / 'nvim', self.config / 'nvim')
+                self.replace(REPO / 'config/starship.toml', self.config / 'starship.toml')
                 vendor = stage / 'vendor'
                 shutil.copytree(REPO / 'vendor/oh-my-tmux', vendor)
                 vendor_target = self.data / 'lazyvim-tmux-setup/oh-my-tmux'
@@ -267,7 +275,7 @@ def restore(manifest):
 
 def doctor():
     failed = False
-    for command in ('nvim', 'tmux', 'node', 'git', 'rg', 'xclip', 'xauth', 'cc', 'make'):
+    for command in ('nvim', 'tmux', 'node', 'starship', 'git', 'rg', 'xclip', 'xauth', 'cc', 'make'):
         location = shutil.which(command)
         print(f'{command}: {location or "MISSING"}')
         failed |= location is None
@@ -278,7 +286,7 @@ def doctor():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--no-system-deps', action='store_true', help='Skip apt package installation (handled by setup.sh)')
-    parser.add_argument('--skip-tools', action='store_true', help='Use your existing Neovim/Node instead of installing pinned binaries')
+    parser.add_argument('--skip-tools', action='store_true', help='Use existing tools, including Starship, instead of installing pinned binaries')
     parser.add_argument('--skip-plugins', action='store_true', help='Install configuration without downloading/restoring plugins')
     parser.add_argument('--restore', type=Path, metavar='MANIFEST', help='Restore configuration from a setup backup manifest')
     parser.add_argument('--doctor', action='store_true', help='Print dependency/clipboard diagnostics')

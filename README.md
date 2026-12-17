@@ -1,10 +1,11 @@
-# LazyVim + tmux
+# LazyVim + tmux + Starship
 
 ## Installation
 
 For Ubuntu 24.04+ and Ubuntu on WSL. Requires Git, internet access, and sudo.
 Run setup as your normal user; it requests sudo only for system packages.
-Existing configuration is backed up automatically.
+Installs pinned Neovim, Node, Tree-sitter and Starship binaries. Existing
+configuration is backed up automatically.
 
 ```bash
 git clone https://github.com/huyle-anh/lazyvim-tmux-setup.git
@@ -18,6 +19,13 @@ nvim
 **Reload the shell configuration before starting a new Neovim instance.**
 Existing Neovim processes do not load the updated keymaps automatically.
 
+- Bash uses the `nerd-font-symbols` Starship preset. Inside tmux, the label is
+  fixed to ` HuyLe |`; outside tmux it shows the actual username and hostname.
+  After the label, the prompt shows the directory, Git branch, 7-character commit
+  hash, status, added/deleted line counts and command duration. The prompt arrow
+  stays on its own line. Tool and language modules (`via ...`) are omitted.
+  Select a Nerd Font in your local terminal to display the prompt icons.
+  Edit `config/starship.toml` in this repository and rerun setup to customize it.
 - For clipboard copying over SSH, use `ssh -Y` with working X11 forwarding.
   If a saved DISPLAY stops working, copying retries displays recorded by tmux.
   A working X11 connection and local clipboard sharing are still required.

@@ -40,7 +40,8 @@
   "sources": [
     "https://github.com/neovim/neovim/releases/expanded_assets/v0.12.6",
     "https://nodejs.org/dist/v24.22.1/SHASUMS256.txt",
-    "https://github.com/tree-sitter/tree-sitter/releases/expanded_assets/v0.27.1"
+    "https://github.com/tree-sitter/tree-sitter/releases/expanded_assets/v0.27.1",
+    "https://github.com/starship/starship/releases/tag/v1.28.0"
   ],
   "tree-sitter": {
     "version": "0.27.1",
@@ -59,6 +60,26 @@
         "sha256": "404be5d54a4955571c4067c21d4699660eab3a534cefb0659341b207f7139ec5",
         "directory": "tree-sitter",
         "format": "gzip"
+      }
+    }
+  },
+  "starship": {
+    "version": "1.28.0",
+    "binaries": [
+      "starship"
+    ],
+    "assets": {
+      "x86_64": {
+        "url": "https://github.com/starship/starship/releases/download/v1.28.0/starship-x86_64-unknown-linux-musl.tar.gz",
+        "sha256": "fbb1a6b10f148b0cc7a174601430d0f29b80df2a115f2ab2cfc3b1c744df0e04",
+        "directory": ".",
+        "bin_directory": "."
+      },
+      "aarch64": {
+        "url": "https://github.com/starship/starship/releases/download/v1.28.0/starship-aarch64-unknown-linux-musl.tar.gz",
+        "sha256": "d29296faadd11db877086492dca0a3e8bb042ddaf9c3501323102a35ea20a499",
+        "directory": ".",
+        "bin_directory": "."
       }
     }
   }
