@@ -247,12 +247,21 @@ These commands work in a regular terminal, tmux and the LazyVim terminal:
 |---|---|
 | `ff` / `ff uart` | Find files, optionally starting with a fuzzy filename query |
 | `fs` / `fs uart_init` | Search literal text; results update as you type |
+| `ff uart drivers/` | Find files only below `drivers/` |
+| `fs uart_init drivers/` | Search text only below `drivers/` |
+| `fs -w uart_init drivers/` | Find the whole name `uart_init`, excluding `my_uart_init` and `uart_init_internal` |
+| `fs -i UART_Init drivers/` | Search regardless of uppercase/lowercase in the query or files |
+| `fs -iw UART_Init drivers/` | Combine case-insensitive and whole-word matching |
+| `ff -d drivers/` / `fs -w -d drivers/` | Start an interactive search in a specific directory |
 
 Use arrow keys to select, see a colored preview on the right, and press Enter
 to open Vim at the selected line. Esc or Ctrl+C cancels. Searches start in the
 current directory, respect ignore files, and skip hidden files by default.
 Text search uses smart case: lowercase queries ignore case; uppercase makes
-the search case-sensitive. Empty text queries do not scan the directory.
+the search case-sensitive, including with `-w`. Use `-i` to always ignore case.
+Empty text queries do not scan the directory. Quote queries and
+directory paths containing spaces: `fs 'device ready' 'board sources/'`.
+Whole-word matching treats letters, digits and underscores as word characters.
 
 The helpers recognize Ubuntu's `batcat` and `fdfind` executable names.
 Setup installs fzf 0.76.0 from its official release with SHA-256 verification,

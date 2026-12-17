@@ -110,3 +110,8 @@ reports missing fzf or bat/batcat.
 The search UI is checked with pinned fzf 0.76.0; compatibility was also verified
 with fzf 0.29. Both release archives (x86_64/ARM64) were checked against official
 SHA-256 checksums; only the x86_64 executable was run.
+Scoped searches cover directory paths containing spaces, quotes, colons and
+Unicode, plus invalid-directory errors. Whole-word tests verify underscore
+boundaries, smart case, explicit case-insensitive matching and persistence of
+the scope, word and case modes during live
+fzf reloads.

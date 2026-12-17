@@ -43,7 +43,7 @@ class FindTests(unittest.TestCase):
         self.script('bat', 'import sys\n')
         self.script('vim', 'import os, sys, json\n'
                     'open(os.environ["FIND_LOG"], "w").write(json.dumps('
-                    '{"args":sys.argv[1:], "NVIM":os.getenv("NVIM"), "VIMRUNTIME":os.getenv("VIMRUNTIME")}))\n')
+                    '{"args":sys.argv[1:], "cwd":os.getcwd(), "NVIM":os.getenv("NVIM"), "VIMRUNTIME":os.getenv("VIMRUNTIME")}))\n')
         self.script('fzf', 'import os, sys\n'
                     'if os.getenv("FIND_CANCEL"): sys.exit(130)\n'
                     'data = sys.stdin.buffer.read()\n'
@@ -101,6 +101,41 @@ class FindTests(unittest.TestCase):
         self.run_helper('fs', "'; touch SHOULD_NOT_EXIST; #")
         self.assertFalse((self.work / 'SHOULD_NOT_EXIST').exists())
 
+    def test_whole_words_keep_smart_case_and_underscore_boundaries(self):
+        (self.work / 'symbols.c').write_text(
+            'uart_init();\nmy_uart_init();\nuart_init_internal();\nUART_INIT();\n')
+        for query, flags, expected in (('uart_init', [], [1, 4]), ('UART_INIT', [], [4]),
+                                       ('UART_Init', ['--ignore-case'], [1, 4])):
+            result = self.run_helper('--search', query, '--word', *flags)
+            matches = [json.loads(base64.urlsafe_b64decode(row.split('\t')[0]))
+                       for row in result.stdout.splitlines()]
+            lines = sorted(line for path, line in matches if Path(path).name == 'symbols.c')
+            self.assertEqual(lines, expected)
+
+    def test_directory_scope_handles_spaces_and_shell_characters(self):
+        name = "driver's sources: 測試"
+        scope = self.work / name
+        scope.mkdir()
+        (scope / 'scoped.c').write_text('my_uart_init();\nuart_init();\n')
+        for mode, args, line in (('ff', ['scoped', name], '+1'),
+                                 ('fs', ['-w', 'uart_init', name], '+2'),
+                                 ('fs', ['-w', '-d', str(scope), 'uart_init'], '+2'),
+                                 ('fs', ['-i', 'UART_Init', name], '+1'),
+                                 ('fs', ['-iw', 'UART_Init', name], '+2')):
+            with self.subTest(mode=mode, args=args):
+                self.run_helper(mode, *args)
+                result = json.loads(self.log.read_text())
+                self.assertEqual(Path(result['args'][-1]).name, 'scoped.c')
+                self.assertEqual(result['args'][0], line)
+                self.assertEqual(result['cwd'], str(scope))
+
+    def test_invalid_directory_fails_without_opening_picker(self):
+        for args in (('fs', 'uart', 'missing-directory'), ('ff', '-d', self.filename)):
+            result = self.run_helper(*args, check=False)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn('not a directory', result.stderr)
+        self.assertFalse(self.log.exists())
+
     @unittest.skipUnless(shutil.which('bat') or shutil.which('batcat'), 'bat is required')
     def test_real_bat_preview_handles_special_filename(self):
         (self.bin / 'bat').unlink()
@@ -111,15 +146,22 @@ class FindTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which('fzf'), 'fzf is required for the PTY smoke test')
     def test_real_fzf_live_search_and_file_selection(self):
         (self.bin / 'fzf').unlink()
-        for mode in ('ff', 'fs'):
-            with self.subTest(mode=mode):
+        directory = "driver's sources: 測試"
+        cases = [('ff', [], '+1', self.filename), ('fs', [], '+2', self.filename),
+                 ('fs', ['-iw', '-d', directory], '+3', 'scoped.c')]
+        for mode, arguments, line, filename in cases:
+            with self.subTest(mode=mode, arguments=arguments):
                 self.log.unlink(missing_ok=True)
+                if arguments:
+                    (self.work / directory).mkdir()
+                    (self.work / directory / 'scoped.c').write_text(
+                        'my_uart_init();\nuart_init_internal();\nuart_init();\n')
                 env = dict(self.env, TERM='xterm-256color')
                 child, terminal = pty.fork()
                 if child == 0:
                     fcntl.ioctl(1, termios.TIOCSWINSZ, struct.pack('HHHH', 32, 160, 0, 0))
                     os.chdir(self.work)
-                    os.execve(str(REPO / 'bin' / mode), [mode], env)
+                    os.execve(str(REPO / 'bin' / mode), [mode, *arguments], env)
                 finished = False
                 output = bytearray()
                 try:
@@ -132,7 +174,7 @@ class FindTests(unittest.TestCase):
                                 output.extend(os.read(terminal, 65536))
                             except OSError:
                                 break
-                        if b'driver' in output:
+                        if filename.encode() in output:
                             os.write(terminal, b'\r')
                             break
                         if mode == 'fs' and not typed and b'fs>' in output:
@@ -140,7 +182,7 @@ class FindTests(unittest.TestCase):
                             typed = True
                             query_time = time.monotonic()
                         if mode == 'fs' and typed and not reset and time.monotonic() - query_time > 0.4:
-                            os.write(terminal, b'\x15uart_init')
+                            os.write(terminal, b'\x15UART_Init' if arguments else b'\x15uart_init')
                             reset = True
                     while time.monotonic() < deadline:
                         pid, status = os.waitpid(child, os.WNOHANG)
@@ -155,8 +197,8 @@ class FindTests(unittest.TestCase):
                                 pass
                     self.assertTrue(finished, output.decode(errors='replace'))
                     result = json.loads(self.log.read_text())
-                    self.assertEqual(result['args'][0], '+2' if mode == 'fs' else '+1')
-                    self.assertEqual(Path(result['args'][-1]).name, self.filename)
+                    self.assertEqual(result['args'][0], line)
+                    self.assertEqual(Path(result['args'][-1]).name, filename)
                     self.assertFalse((self.work / 'SHOULD_NOT_EXIST').exists())
                 finally:
                     if not finished:

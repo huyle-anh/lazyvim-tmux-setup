@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 """Terminal file/content picker; opaque records keep filenames out of shell code."""
+import argparse
 import base64
 import json
 import os
@@ -31,10 +32,14 @@ def unpack(token):
     return json.loads(base64.urlsafe_b64decode(token))
 
 
-def search(query):
+def search(query, whole_word=False, ignore_case=False):
     if not query.strip():
         return 0
-    command = [require('rg'), '--no-config', '--json', '--fixed-strings', '--smart-case', '--', query, '.']
+    command = [require('rg'), '--no-config', '--json', '--fixed-strings',
+               '--ignore-case' if ignore_case else '--smart-case']
+    if whole_word:
+        command.append('--word-regexp')
+    command += ['--', query, '.']
     with subprocess.Popen(command, stdout=subprocess.PIPE) as process:
         try:
             for raw in process.stdout:
@@ -67,7 +72,7 @@ def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else '--help'
     args = sys.argv[2:]
     if mode == '--search':
-        return search(args[0])
+        return search(args[0], '--word' in args[1:], '--ignore-case' in args[1:])
     if mode == '--files':
         files()
         return 0
@@ -76,19 +81,39 @@ def main():
         return subprocess.call([require('bat', 'batcat'), '--color=always', '--paging=never',
                                 '--style=numbers', '--highlight-line', str(line),
                                 '--line-range', f'{max(1, line - 15)}:{line + 100}', '--', path])
-    if mode not in ('ff', 'fs') or args == ['--help']:
-        print('Usage: ff [filename query] | fs [literal text]\n'
-              'Search below the current directory; respects ignore files.\n'
-              'Enter opens Vim at the result; Esc/Ctrl+C cancels.\n'
-              'Set LAZYVIM_FIND_EDITOR to override Vim (for example: nvim).')
+    if mode not in ('ff', 'fs'):
+        print('Usage: ff [query] [directory] | fs [-i] [-w] [text] [directory]')
         return 0
+    parser = argparse.ArgumentParser(prog=mode, description=(
+        'Search files' if mode == 'ff' else 'Search literal text with smart case'),
+        epilog='Enter opens Vim at the result; Esc cancels. '
+               'Set LAZYVIM_FIND_EDITOR to select another Vim-compatible editor.')
+    parser.add_argument('query', nargs='?', default='', help='initial query; quote text containing spaces')
+    parser.add_argument('directory', nargs='?', help='search only below this directory (default: current)')
+    parser.add_argument('-d', '--directory', dest='scope', help='directory for a search without an initial query')
+    if mode == 'fs':
+        parser.add_argument('-w', '--word', action='store_true', help='match whole words (underscore is part of a word)')
+        parser.add_argument('-i', '--ignore-case', action='store_true', help='ignore case even when the query has uppercase letters')
+    options = parser.parse_args(args)
+    if options.directory is not None and options.scope is not None:
+        parser.error('specify the directory either positionally or with -d')
+    directory = options.scope if options.scope is not None else options.directory
+    if directory is None:
+        directory = '.'
+    if not Path(directory).is_dir():
+        parser.error('not a directory: ' + directory)
+    os.chdir(directory)
+    whole_word = getattr(options, 'word', False)
+    ignore_case = getattr(options, 'ignore_case', False)
     require('bat', 'batcat')
     require('rg')
     executable = shlex.quote(str(Path(__file__).resolve()))
-    query = ' '.join(args)
+    query = options.query
     command = [require('fzf'), '--delimiter=\t', '--with-nth=2..', '--layout=reverse',
                '--border', '--prompt=' + mode + '> ', '--query=' + query,
-               '--header=Enter: open | Esc: cancel', '--preview-window=right:55%:wrap',
+               '--header=' + ('Whole word | ' if whole_word else '')
+               + ('Ignore case | ' if ignore_case else '') + 'Enter: open | Esc: cancel',
+               '--preview-window=right:55%:wrap',
                '--preview=' + executable + ' --preview {1}']
     env = os.environ.copy()
     # A user's global fzf bindings/options must not change the record protocol.
@@ -98,9 +123,12 @@ def main():
     producer = None
     try:
         if mode == 'fs':
+            search_options = (['--word'] if whole_word else []) + (['--ignore-case'] if ignore_case else [])
             reload = executable + ' --search {q}'
+            if search_options:
+                reload += ' ' + shlex.join(search_options)
             command += ['--disabled', '--bind=change:reload:sleep 0.15; ' + reload]
-            arguments = ['--search', query]
+            arguments = ['--search', query, *search_options]
         else:
             arguments = ['--files']
         producer = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), *arguments],
