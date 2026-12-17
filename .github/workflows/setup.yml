@@ -1,0 +1,39 @@
+name: Fresh Ubuntu setup
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ubuntu-24:
+    runs-on: ubuntu-24.04
+    container: ubuntu:24.04
+    timeout-minutes: 30
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Install bootstrap prerequisites
+        run: |
+          apt-get update
+          apt-get install -y git sudo ca-certificates
+      - uses: actions/checkout@v4
+      - name: Create an unprivileged setup user
+        run: |
+          useradd --create-home --shell /bin/bash editor-test
+          echo 'editor-test ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/editor-test
+          chmod 440 /etc/sudoers.d/editor-test
+      - name: Run the complete installer
+        run: sudo -H -u editor-test -- "$GITHUB_WORKSPACE/setup.sh"
+      - name: Check installed dependencies
+        run: sudo -H -u editor-test -- "$GITHUB_WORKSPACE/setup.sh" --doctor
+      - name: Run regression tests
+        run: |
+          sudo -H -u editor-test -- env \
+            PATH="/home/editor-test/.local/bin:/usr/local/bin:/usr/bin:/bin" \
+            RUN_TMUX_TESTS=1 RUN_NVIM_TESTS=1 RUN_STARSHIP_TESTS=1 RUN_LSP_TESTS=1 \
+            PYTHONDONTWRITEBYTECODE=1 \
+            python3 -m unittest discover -s "$GITHUB_WORKSPACE/tests" -v

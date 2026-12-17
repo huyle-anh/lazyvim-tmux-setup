@@ -68,6 +68,14 @@ def extract(archive, destination):
         source.extractall(destination, filter='data')
 
 
+def dependency_report(path):
+    report = json.loads(path.read_text())
+    if (not isinstance(report, dict) or report.get('version') != 1
+            or not isinstance(report.get('packages'), list) or not isinstance(report.get('parsers'), list)):
+        raise ValueError('Unsupported dependency report')
+    return report
+
+
 class Installer:
     def __init__(self):
         self.home = Path.home()
@@ -229,24 +237,41 @@ class Installer:
                 if not skip_plugins:
                     env = os.environ.copy()
                     env['PATH'] = str(self.bin) + os.pathsep + env.get('PATH', '')
+                    report = stage / 'dependencies.json'
+                    env['LAZYVIM_SETUP_REPORT'] = str(report)
+                    env['LAZYVIM_SETUP_LOCK'] = str(REPO / 'config/nvim/lazy-lock.json')
                     executable = shutil.which('nvim', path=env['PATH'])
                     if not executable:
                         raise RuntimeError('nvim is missing; rerun without --skip-tools.')
-                    result = subprocess.run([executable, '--headless', '+Lazy! restore', '-c',
-                                             'lua dofile(' + json.dumps(str(REPO / 'scripts/finish-plugins.lua'), ensure_ascii=False) + ')', '+qa'],
-                                            env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                            text=True)
+                    try:
+                        result = subprocess.run([executable, '--headless', '+Lazy! restore', '-c',
+                                                 'lua dofile(' + json.dumps(str(REPO / 'scripts/finish-plugins.lua'), ensure_ascii=False) + ')', '+qa'],
+                                                env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                                text=True, timeout=1800)
+                    except subprocess.TimeoutExpired as error:
+                        output = error.stdout or ''
+                        if isinstance(output, bytes):
+                            output = output.decode(errors='replace')
+                        log = self.state / 'last-plugin-restore.log'
+                        log.write_text(output)
+                        raise RuntimeError(f'Plugin setup timed out; see {log}') from error
                     output = re.sub(r'\x1b\[[0-9;]*[A-Za-z]', '', result.stdout)
                     log = self.state / 'last-plugin-restore.log'
                     log.write_text(output)
                     if result.returncode != 0 or re.search(r'Failed to run|Error in|Error detected|npm (?:ERR!|error)', output):
                         raise RuntimeError(f'Plugin setup failed; see {log}')
+                    try:
+                        installed_dependencies = dependency_report(report)
+                    except (OSError, ValueError) as error:
+                        raise RuntimeError(f'Plugin dependency report is missing or invalid; see {log}: {error}') from error
                     lock = json.loads((REPO / 'config/nvim/lazy-lock.json').read_text())
                     for name, expected in lock.items():
                         plugin = self.data / 'nvim/lazy' / name
                         actual = subprocess.check_output(['git', '-C', str(plugin), 'rev-parse', 'HEAD'], text=True).strip()
                         if actual != expected['commit']:
                             raise RuntimeError(f'Plugin revision mismatch: {name}; see {log}')
+                    report.write_text(json.dumps(installed_dependencies, indent=2, sort_keys=True) + '\n')
+                    self.replace(report, self.state / 'dependencies.json')
             self.save()
         except BaseException:
             print('Setup did not complete; restoring replaced configuration.', file=sys.stderr)
@@ -276,11 +301,66 @@ def restore(manifest):
 
 
 def doctor():
+    installer = Installer()
+    env = os.environ.copy()
+    env['PATH'] = str(installer.bin) + os.pathsep + env.get('PATH', '')
     failed = False
-    for command in ('nvim', 'tmux', 'node', 'starship', 'git', 'rg', 'xclip', 'xauth', 'cc', 'make'):
-        location = shutil.which(command)
+    commands = ('python3', 'nvim', 'tmux', 'node', 'npm', 'npx', 'tree-sitter', 'starship',
+                'git', 'curl', 'rg', 'xclip', 'xauth', 'cc', 'c++', 'make', 'cmake', 'ninja',
+                'vim', 'tar', 'gzip', 'xz', 'unzip', 'gettext')
+    for command in commands:
+        location = shutil.which(command, path=env['PATH'])
         print(f'{command}: {location or "MISSING"}')
         failed |= location is None
+    finder = shutil.which('fd', path=env['PATH']) or shutil.which('fdfind', path=env['PATH'])
+    print(f'fd/fdfind: {finder or "MISSING"}')
+    failed |= finder is None
+    lock = json.loads((REPO / 'tools.lock.json').read_text())
+    for name, tool in lock.items():
+        if name == 'sources':
+            continue
+        binary = shutil.which(tool['binaries'][0], path=env['PATH'])
+        if not binary:
+            continue
+        try:
+            result = subprocess.run([binary, '--version'], env=env, capture_output=True, text=True, timeout=15)
+            output = result.stdout + result.stderr
+            version = re.search(r'\d+\.\d+\.\d+', output)
+            if result.returncode != 0 or not version:
+                raise RuntimeError(output.strip() or 'version probe failed')
+            print(f'{name} version: {version.group()} (pinned: {tool["version"]})')
+            if version.group() != tool['version']:
+                print(f'WARNING: {name} differs from the pinned version (--skip-tools may be in use).')
+        except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
+            print(f'{name}: FAILED: {error}')
+            failed = True
+    report_path = installer.state / 'dependencies.json'
+    try:
+        report = dependency_report(report_path)
+        for package in report['packages']:
+            receipt = Path(package['receipt'])
+            if not receipt.is_file():
+                raise ValueError(f'Mason receipt missing: {package["name"]}')
+            installed_receipt = json.loads(receipt.read_text())
+            links = installed_receipt.get('links', {}).get('bin', {})
+            binaries = package['binaries']
+            if not links or not binaries:
+                raise ValueError(f'Mason package has no executable links: {package["name"]}')
+            for binary in binaries:
+                if not os.access(binary, os.X_OK):
+                    raise ValueError(f'Mason executable missing: {binary}')
+            print(f'Mason {package["name"]}: OK')
+        executable = shutil.which('nvim', path=env['PATH'])
+        if executable:
+            env['LAZYVIM_SETUP_REPORT'] = str(report_path)
+            result = subprocess.run([executable, '--headless', '-u', 'NONE', '-i', 'NONE', '-l',
+                                     str(REPO / 'scripts/check-parsers.lua')], env=env,
+                                    capture_output=True, text=True, timeout=30)
+            print((result.stdout + result.stderr).strip())
+            failed |= result.returncode != 0
+    except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as error:
+        print(f'Dependencies: FAILED: {error}; rerun setup without --skip-plugins.')
+        failed = True
     print('DISPLAY:', os.environ.get('DISPLAY', '<unset: clipboard over SSH requires ssh -Y>'))
     return int(failed)
 
@@ -294,6 +374,9 @@ def main():
     parser.add_argument('--doctor', action='store_true', help='Print dependency/clipboard diagnostics')
     parser.add_argument('--check-args', action='store_true', help=argparse.SUPPRESS)
     args = parser.parse_args()
+    install_tools = not (args.skip_tools or args.restore or args.doctor)
+    if install_tools and sys.version_info < (3, 12):
+        raise RuntimeError('Installing pinned tools requires Python 3.12+. Use Ubuntu 24.04+ or --skip-tools with existing tools.')
     if args.check_args:
         return 0
     if args.restore:

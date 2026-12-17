@@ -3,6 +3,9 @@ if not (vim.uv or vim.loop).fs_stat(lazypath) then
   local lazyrepo = "https://github.com/folke/lazy.nvim.git"
   local out = vim.fn.system({ "git", "clone", "--filter=blob:none", "--branch=stable", lazyrepo, lazypath })
   if vim.v.shell_error ~= 0 then
+    if #vim.api.nvim_list_uis() == 0 then
+      error("Failed to clone lazy.nvim: " .. out)
+    end
     vim.api.nvim_echo({
       { "Failed to clone lazy.nvim:\n", "ErrorMsg" },
       { out, "WarningMsg" },
@@ -18,13 +21,20 @@ if not (vim.uv or vim.loop).fs_stat(lazypath) then
 end
 vim.opt.rtp:prepend(lazypath)
 
+local spec = {
+  { "LazyVim/LazyVim", import = "lazyvim.plugins" },
+  { import = "plugins" },
+}
+-- Keep pins available across the first bootstrap's incremental imports.
+if vim.env.LAZYVIM_SETUP_LOCK then
+  local lock = vim.json.decode(table.concat(vim.fn.readfile(vim.env.LAZYVIM_SETUP_LOCK), "\n"))
+  for name, entry in pairs(lock) do
+    spec[#spec + 1] = { name, optional = true, commit = entry.commit }
+  end
+end
+
 require("lazy").setup({
-  spec = {
-    -- add LazyVim and import its plugins
-    { "LazyVim/LazyVim", import = "lazyvim.plugins" },
-    -- import/override with your plugins
-    { import = "plugins" },
-  },
+  spec = spec,
   defaults = {
     -- By default, only LazyVim plugins will be lazy-loaded. Your custom plugins will load during startup.
     -- If you know what you're doing, you can set this to `true` to have all your custom plugins lazy-loaded by default.
@@ -36,7 +46,7 @@ require("lazy").setup({
   },
   install = { colorscheme = { "tokyonight", "habamax" } },
   checker = {
-    enabled = true, -- check for plugin updates periodically
+    enabled = not vim.env.LAZYVIM_SETUP_LOCK, -- check for updates outside setup
     notify = false, -- notify on update
   }, -- automatically check for plugin updates
   performance = {

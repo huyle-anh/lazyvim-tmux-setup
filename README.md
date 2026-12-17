@@ -4,7 +4,12 @@
 
 For Ubuntu 24.04+ and Ubuntu on WSL. Requires Git, internet access, and sudo.
 Run setup as your normal user; it requests sudo only for system packages.
-Installs pinned Neovim, Node, Tree-sitter and Starship binaries. Existing
+Installs pinned Neovim, Node, Tree-sitter and Starship binaries, plus CMake,
+Ninja, Vim and build tools. Installing pinned tools requires Python 3.12+
+(provided by Ubuntu 24.04). Configuration-only updates with `--skip-tools`,
+doctor and restore can also run with Python 3.10.
+Setup waits for configured Mason tools, language servers and Tree-sitter
+parsers to finish installing and verifies the pinned plugin commits. Existing
 configuration is backed up automatically.
 
 ```bash
@@ -13,6 +18,7 @@ cd lazyvim-tmux-setup
 ./setup.sh
 source ~/.bashrc
 hash -r
+./setup.sh --doctor
 nvim
 ```
 
@@ -43,6 +49,11 @@ hash -r
 ```
 
 Restart Neovim. Reload an existing inner tmux server with **backtick, then `r`**.
+
+`./setup.sh --doctor` checks commands, pinned tool versions, Mason executable
+links and parser loading without installing anything. It uses the dependency
+report from the last successful full setup; after a configuration-only install
+with `--skip-plugins`, run full setup before relying on this report.
 
 ## Shortcuts
 

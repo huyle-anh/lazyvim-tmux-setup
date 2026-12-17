@@ -28,6 +28,7 @@ if (( install_system )); then
   if (( EUID != 0 )); then privilege=(sudo); fi
   "${privilege[@]}" apt-get update
   "${privilege[@]}" apt-get install -y git curl ca-certificates tar gzip xz-utils unzip \
-    python3 python3-venv tmux xclip xauth ripgrep fd-find build-essential gettext
+    python3 python3-venv tmux xclip xauth ripgrep fd-find build-essential gettext \
+    cmake ninja-build vim
 fi
 exec python3 "$REPO_DIR/scripts/setup.py" "$@"

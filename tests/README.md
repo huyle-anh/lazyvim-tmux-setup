@@ -12,7 +12,7 @@ machine; those packages are already installed there.
 
 Completed validation on Linux x86_64:
 
-- 4 installer unit tests and the optional real tmux/PTY integration test passed.
+- Installer unit tests and the optional real tmux/PTY integration test passed.
 - Pinned Neovim, Node and Tree-sitter CLI downloaded and verified by SHA-256.
 - All 44 plugins checked out at the expected lockfile commits.
 - Mason tool and Tree-sitter parser setup completed without startup configuration errors.
@@ -75,3 +75,22 @@ the other server. These cases are also checked with real tmux servers and PTYs.
 
 Session tables are checked for long and wide-character names, right-aligned
 window counts, attached/detached labels and no extra blank lines.
+
+Dependency installation checks cover the configured LSP-to-Mason mapping,
+disabled/unmanaged servers, duplicate packages, failed installs, missing binary
+links and parser ABI failures. Setup fails and restores configuration when the
+dependency report is missing. Bootstrap tests keep all lockfile pins active
+across incremental imports without forcing those pins during normal startup.
+Doctor tests cover missing commands, missing/corrupt reports, dangling Mason
+executables, fd/fdfind fallback and incompatible parsers.
+
+The `Fresh Ubuntu setup` workflow installs from scratch in an Ubuntu 24.04
+container as an unprivileged user with sudo. It runs the full installer,
+doctor and the real Neovim/tmux tests. Docker is needed only on the CI runner,
+not on a machine using this setup. ARM64 execution is not covered by this job.
+
+`RUN_LSP_TESTS=1` additionally opens temporary C, CMake, JSON, Lua, Markdown
+and TOML projects and waits for each configured language server to initialize.
+This requires full setup to have completed for the current HOME. It uses the
+pinned plugin configuration, disables Copilot for the test and does not need
+Copilot authentication. The Ubuntu CI job enables this integration check.

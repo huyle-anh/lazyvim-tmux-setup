@@ -96,6 +96,59 @@ class SetupTests(unittest.TestCase):
         self.assertIn('Plugin setup failed', result.stderr)
         self.assertFalse((self.home / 'custom config/nvim/init.lua').exists())
 
+    def test_missing_dependency_report_rolls_back_configuration(self):
+        fake = self.root / 'bin'
+        fake.mkdir()
+        executable = fake / 'nvim'
+        executable.write_text('#!/bin/sh\nexit 0\n')
+        executable.chmod(0o755)
+        self.env['PATH'] = str(fake) + os.pathsep + self.env['PATH']
+        result = self.install(check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('dependency report is missing or invalid', result.stderr)
+        self.assertFalse((self.home / 'custom config/nvim').exists())
+
+    def test_plugin_timeout_rolls_back_and_preserves_log(self):
+        bashrc = self.home / '.bashrc'
+        bashrc.write_text('# original shell\n')
+        with patch.dict(os.environ, self.env, clear=True), \
+                patch('shutil.which', return_value='/fake/nvim'), \
+                patch('subprocess.run', side_effect=subprocess.TimeoutExpired('nvim', 1800, output=b'partial log')):
+            installer = setup.Installer()
+            with self.assertRaisesRegex(RuntimeError, 'Plugin setup timed out'):
+                installer.install(skip_tools=True)
+            self.assertEqual((installer.state / 'last-plugin-restore.log').read_text(), 'partial log')
+        self.assertEqual(bashrc.read_text(), '# original shell\n')
+        self.assertFalse((self.home / 'custom config/nvim').exists())
+
+    def test_unsupported_python_fails_before_installing(self):
+        with patch.object(setup.sys, 'version_info', (3, 10)), \
+                patch.object(setup.sys, 'argv', ['setup.py', '--check-args']):
+            with self.assertRaisesRegex(RuntimeError, 'Python 3.12'):
+                setup.main()
+        for arguments in (['--skip-tools'], ['--doctor'], ['--restore', '/fake/manifest.json']):
+            with self.subTest(arguments=arguments), patch.object(setup.sys, 'version_info', (3, 10)), \
+                    patch.object(setup.sys, 'argv', ['setup.py', '--check-args', *arguments]):
+                self.assertEqual(setup.main(), 0)
+
+    def test_default_setup_requests_cmake_ninja_and_vim(self):
+        fake = self.root / 'bin'
+        fake.mkdir()
+        log = self.root / 'apt.log'
+        for name, content in {
+            'python3': '#!/bin/sh\nexit 0\n',
+            'sudo': '#!/bin/sh\nexec "$@"\n',
+            'apt-get': '#!/bin/sh\nprintf "%s\\n" "$*" >> "$APT_TEST_LOG"\n',
+        }.items():
+            executable = fake / name
+            executable.write_text(content)
+            executable.chmod(0o755)
+        env = dict(self.env, PATH=str(fake) + os.pathsep + self.env['PATH'], APT_TEST_LOG=str(log))
+        subprocess.run([str(REPO / 'setup.sh')], env=env, check=True, capture_output=True)
+        packages = log.read_text().splitlines()[-1].split()
+        for package in ('cmake', 'ninja-build', 'vim', 'python3-venv', 'build-essential'):
+            self.assertIn(package, packages)
+
     def test_bad_download_digest_never_installs_asset(self):
         source = self.root / 'asset'
         source.write_bytes(b'not the expected binary')
