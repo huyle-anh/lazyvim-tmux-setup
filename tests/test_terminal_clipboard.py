@@ -11,6 +11,8 @@ import subprocess
 import tempfile
 import unittest
 
+from tmux_processes import stop_tmux_servers
+
 REPO = Path(__file__).resolve().parents[1]
 
 
@@ -77,10 +79,12 @@ class TerminalClipboardTests(unittest.TestCase):
                         break
                     self.assertLess(time.monotonic(), deadline, output[-1000:].decode(errors='replace'))
             finally:
-                if inner:
-                    subprocess.run(['tmux', '-L', 'lazyvim', 'kill-server'], env=env,
-                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                os.close(master)
                 if child is not None:
-                    os.kill(child, signal.SIGTERM)
+                    try:
+                        os.kill(child, signal.SIGTERM)
+                    except ProcessLookupError:
+                        pass
                     os.waitpid(child, 0)
+                os.close(master)
+                if inner:
+                    stop_tmux_servers(env)

@@ -2,15 +2,43 @@
 
 ## Installation
 
-For Ubuntu 24.04+ and Ubuntu on WSL. Requires Git, internet access, and sudo.
-Run setup as your normal user; it requests sudo only for system packages.
-Installs pinned Neovim, Node, Tree-sitter and Starship binaries, plus CMake,
-Ninja, Vim and build tools. Installing pinned tools requires Python 3.12+
-(provided by Ubuntu 24.04). Configuration-only updates with `--skip-tools`,
-doctor and restore can also run with Python 3.10.
-Setup waits for configured Mason tools, language servers and Tree-sitter
-parsers to finish installing and verifies the pinned plugin commits. Existing
-configuration is backed up automatically.
+The entry point is `./setup.sh`. After cloning, one full run installs the
+Linux editor environment. Then reload Bash as shown below. Client fonts,
+GitHub login and SSH/X11 configuration are separate one-time steps.
+
+### 1. Prepare the machine
+
+Use Ubuntu 24.04+, Bash, internet access and an account with sudo access.
+CI targets x86_64; ARM64 binaries are provided but end-to-end ARM64 installation
+is not yet validated. Run these commands on the machine where Neovim will run:
+
+```bash
+sudo apt-get update
+sudo apt-get install -y git ca-certificates
+```
+
+If sudo is missing, an administrator must run the following **as root**,
+replacing `your-user` with your Linux account. Log out and back in afterward:
+
+```bash
+apt-get update
+apt-get install -y sudo git ca-certificates
+usermod -aG sudo your-user
+```
+
+On Windows without Ubuntu installed, first run this in **administrator
+PowerShell**, restart if prompted, and create your Linux username/password:
+
+```powershell
+wsl --install -d Ubuntu-24.04
+```
+
+Then run the Linux commands in the Ubuntu terminal. If Neovim will run on a
+remote machine, SSH there and install this repository there instead.
+
+### 2. Clone and install
+
+Run as your **normal user**, without `sudo ./setup.sh`:
 
 ```bash
 git clone https://github.com/huyle-anh/lazyvim-tmux-setup.git
@@ -22,22 +50,146 @@ hash -r
 nvim
 ```
 
-**Reload the shell configuration before starting a new Neovim instance.**
-Existing Neovim processes do not load the updated keymaps automatically.
+Setup installs system packages (including CMake, Ninja, Vim, compilers, Git,
+ripgrep, fd-find, xclip and xauth), pinned Neovim/Node/Tree-sitter/Starship
+binaries, plugins, configured Mason tools/language servers and parsers.
+It waits for dependency installation and verifies plugin commits against the
+lockfile. Existing configuration is backed up; failed setup restores replaced
+configuration. Downloading packages requires internet access.
 
-- Bash uses the `nerd-font-symbols` Starship preset. Inside tmux, the label is
-  fixed to ` HuyLe |`; outside tmux it shows the actual username and hostname.
-  After the label, the prompt shows the directory, Git branch, 7-character commit
-  hash, status, added/deleted line counts and command duration. The prompt arrow
-  stays on its own line. Tool and language modules (`via ...`) are omitted.
-  Select a Nerd Font in your local terminal to display the prompt icons.
-  Edit `config/starship.toml` in this repository and rerun setup to customize it.
-- For clipboard copying over SSH, use `ssh -Y` with working X11 forwarding.
-  If a saved DISPLAY stops working, copying retries displays recorded by tmux.
-  A working X11 connection and local clipboard sharing are still required.
-- For Copilot, run `:Copilot auth`. Select a Nerd Font in your local terminal for icons.
+Installing pinned binaries requires Python 3.12+, supplied by Ubuntu 24.04.
+Setup installs Python if absent. Configuration-only updates with `--skip-tools`,
+doctor and restore can also run with Python 3.10.
 
-### Update
+**Run `source ~/.bashrc` before starting Neovim, or open a new Bash shell.**
+Restart any existing Neovim process to load updated configuration.
+Docker is only used by CI to test a clean Ubuntu image; users do not need it.
+Project SDKs, cross-compilers and RTOS workspaces are separate from this editor setup.
+
+## One-time manual setup
+
+### Nerd Font: on the computer displaying the terminal
+
+For **Windows Terminal**, run in Windows PowerShell, outside WSL:
+
+```powershell
+winget install --exact --id DEVCOM.JetBrainsMonoNerdFont
+```
+
+If winget is unavailable, download [JetBrainsMono.zip](https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBrainsMono.zip),
+extract it and right-click the `.ttf` files to **Install**. Close and reopen
+Windows Terminal, then choose **Settings → Profiles → your Ubuntu profile →
+Appearance → Font face → JetBrainsMono Nerd Font** (Mono variant if available)
+and save. Set the font on the local Windows machine even when editing over SSH.
+See the [font installer](https://github.com/DevelopersCommunity/wix-JetBrainsMonoNF)
+and [Windows Terminal font settings](https://learn.microsoft.com/windows/terminal/customize-settings/profile-appearance#font-face).
+
+For a **native Ubuntu desktop terminal**, install the font locally:
+
+```bash
+sudo apt-get install -y fontconfig curl unzip
+font_dir=$(mktemp -d)
+curl -fL https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBrainsMono.zip -o "$font_dir/JetBrainsMono.zip"
+mkdir -p ~/.local/share/fonts/JetBrainsMono
+unzip -o "$font_dir/JetBrainsMono.zip" -d ~/.local/share/fonts/JetBrainsMono
+fc-cache -f
+```
+
+Select JetBrainsMono Nerd Font in that terminal application's preferences.
+Without it, Neovim and tmux still work, but some icons may appear as boxes.
+
+### Clipboard over SSH: local display and remote connection
+
+Skip SSH configuration when running Neovim directly on an Ubuntu desktop.
+The clipboard helper uses **X11**, so the local computer needs a working X
+server. Windows Terminal alone does not provide one.
+
+For **Windows + WSL**, use WSL 2 with WSLg. Check with `wsl -l -v` in PowerShell.
+If VERSION is 1, convert it (replace the distribution name with yours):
+
+```powershell
+wsl --set-version Ubuntu-24.04 2
+```
+
+If an existing WSL installation needs GUI support, close/save running WSL work,
+then run in administrator PowerShell:
+
+```powershell
+wsl --update
+wsl --shutdown
+```
+
+Reopen Ubuntu. WSLg supplies DISPLAY automatically; do not replace it with a
+hard-coded IP. See [Microsoft's WSL GUI setup](https://learn.microsoft.com/windows/wsl/tutorials/gui-apps)
+for OS requirements and WSL 1-to-2 migration.
+
+On the **local Ubuntu desktop or local WSL Ubuntu**, run:
+
+```bash
+sudo apt-get update
+sudo apt-get install -y openssh-client xauth xclip
+printf 'Local DISPLAY=%s\n' "$DISPLAY"
+ssh -Y your-user@your-host
+```
+
+Replace the user/host with your SSH destination. Local DISPLAY must be set
+before connecting. In the **new remote SSH shell**, after running setup there:
+
+```bash
+printf 'Remote DISPLAY=%s\n' "$DISPLAY"
+printf 'lazyvim clipboard test' | ~/.local/bin/lazyvim-copy-clipboard
+```
+
+Paste into a local editor to confirm that clipboard sharing works. Reconnect
+with `ssh -Y` and reattach tmux after reconnecting so its environment is refreshed.
+
+If remote DISPLAY is empty despite a working local X server, ask the remote
+administrator to enable X11 forwarding. On an Ubuntu SSH server, an administrator
+can check the effective configuration and edit the appropriate SSH config:
+
+```bash
+sudo /usr/sbin/sshd -T | grep '^x11forwarding'
+sudoedit /etc/ssh/sshd_config
+```
+
+Set `X11Forwarding yes`, accounting for any overrides in `sshd_config.d` or
+Match blocks. Validate before reloading and keep the existing SSH session open:
+
+```bash
+sudo /usr/sbin/sshd -t && sudo systemctl reload ssh.service
+```
+
+Reconnect with `ssh -Y` and repeat the clipboard test. Setup already installs
+remote xauth/xclip, but does not change SSH server policy.
+See [Ubuntu OpenSSH configuration](https://documentation.ubuntu.com/server/how-to/security/openssh-server/).
+
+### Copilot: sign in inside Neovim
+
+Use a GitHub account with Copilot access. In Neovim, run:
+
+```vim
+:Copilot auth
+```
+
+Follow the displayed URL/device-code instructions in your local browser. Then
+check with `:Copilot auth info`; use `:CopilotChat` to open chat. Credentials
+are created on this machine and are not copied from the setup repository.
+See [Copilot authentication](https://github.com/zbirenbaum/copilot.lua#authentication).
+
+### Git identity: before creating commits
+
+If the account has no Git identity yet, replace these examples with your own:
+
+```bash
+git config --global user.name "Your Name"
+git config --global user.email "you@example.com"
+```
+
+The fixed `HuyLe` prompt label does not set your Git identity or change your
+Linux account. It appears only inside tmux; outside tmux the prompt shows the
+actual username and hostname. Customize the prompt in `config/starship.toml`.
+
+## Updates and diagnostics
 
 From the cloned repository:
 
@@ -46,14 +198,20 @@ git pull --ff-only
 ./setup.sh
 source ~/.bashrc
 hash -r
+./setup.sh --doctor
 ```
 
 Restart Neovim. Reload an existing inner tmux server with **backtick, then `r`**.
 
-`./setup.sh --doctor` checks commands, pinned tool versions, Mason executable
-links and parser loading without installing anything. It uses the dependency
-report from the last successful full setup; after a configuration-only install
-with `--skip-plugins`, run full setup before relying on this report.
+Doctor checks commands, pinned tool versions, Mason executable links and parser
+loading without installing anything. It does not validate local fonts, Copilot
+login or end-to-end clipboard forwarding. It uses the dependency report from
+the last successful full setup; after `--skip-plugins`, run full setup before
+relying on this report. To inspect a failed installation:
+
+```bash
+tail -n 60 "${XDG_STATE_HOME:-$HOME/.local/state}/lazyvim-tmux-setup/last-plugin-restore.log"
+```
 
 ## Shortcuts
 

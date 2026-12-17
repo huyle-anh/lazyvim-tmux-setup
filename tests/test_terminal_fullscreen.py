@@ -7,6 +7,8 @@ import subprocess as s
 import tempfile
 import unittest
 
+from tmux_processes import stop_tmux_servers
+
 REPO = Path(__file__).resolve().parents[1]
 NVIM = shutil.which('nvim')
 SNACKS = Path(os.environ.get('SNACKS_TEST_DIR',
@@ -45,7 +47,7 @@ class TerminalFullscreenTests(unittest.TestCase):
                 self.assertEqual(s.check_output(tmux + ['list-sessions', '-F', '#{session_name}'],
                                                env=env, text=True).strip(), 'fullscreen')
             finally:
-                s.run(tmux + ['kill-server'], env=env, stdout=s.DEVNULL, stderr=s.DEVNULL)
+                stop_tmux_servers(env)
 
 
 if __name__ == '__main__':

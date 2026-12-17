@@ -10,6 +10,8 @@ import tempfile
 import time
 import unittest
 
+from tmux_processes import stop_tmux_servers
+
 REPO = Path(__file__).resolve().parents[1]
 
 
@@ -190,13 +192,11 @@ class TmuxTests(unittest.TestCase):
                 s.run(['tmux', '-L', 'lazyvim', 'kill-server'], env=env, check=True)
                 verify_summary([str(home / '.local/bin/lazyvim-tmux')], (), ('one', 'two', 'outside'))
             finally:
-                s.run(['tmux', '-L', 'lazyvim', 'kill-server'], env=env, stdout=s.DEVNULL, stderr=s.DEVNULL)
-                s.run(['tmux', '-L', 'default', 'kill-server'], env=env, stdout=s.DEVNULL, stderr=s.DEVNULL)
+                stop_tmux_servers(env, ('lazyvim', 'default'))
                 if master is not None:
                     os.close(master)
                 if child is not None:
                     os.waitpid(child, 0)
-                time.sleep(.2)
 
 
 if __name__ == '__main__':

@@ -14,6 +14,8 @@ import termios
 import time
 import unittest
 
+from tmux_processes import stop_tmux_servers
+
 REPO = Path(__file__).resolve().parents[1]
 NVIM = shutil.which('nvim')
 SNACKS = Path(os.environ.get('SNACKS_TEST_DIR',
@@ -91,11 +93,14 @@ class NestedEditorTests(unittest.TestCase):
                 if os.environ.get('EDITOR_TEST_DEBUG_LOG'):
                     Path(os.environ['EDITOR_TEST_DEBUG_LOG']).write_bytes(output)
                 if child:
-                    os.kill(child, signal.SIGTERM)
+                    try:
+                        os.kill(child, signal.SIGTERM)
+                    except ProcessLookupError:
+                        pass
                     os.waitpid(child, 0)
                 if master is not None:
                     os.close(master)
-                s.run(tmux + ['kill-server'], env=env, stdout=s.DEVNULL, stderr=s.DEVNULL)
+                stop_tmux_servers(env)
 
 
 if __name__ == '__main__':

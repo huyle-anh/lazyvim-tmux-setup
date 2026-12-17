@@ -94,3 +94,8 @@ and TOML projects and waits for each configured language server to initialize.
 This requires full setup to have completed for the current HOME. It uses the
 pinned plugin configuration, disables Copilot for the test and does not need
 Copilot authentication. The Ubuntu CI job enables this integration check.
+
+Integration teardown waits for private tmux pane shells and background jobs
+to exit before deleting temporary HOME directories. A delayed history-writer
+regression covers the cleanup race; remaining private test processes are
+terminated after a bounded grace period. No live user servers are targeted.
