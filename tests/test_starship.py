@@ -22,7 +22,8 @@ class StarshipTests(unittest.TestCase):
         self.home = self.root / 'different user'
         self.home.mkdir()
         self.env = {k: v for k, v in os.environ.items()
-                    if not k.startswith(('XDG_', 'STARSHIP_', 'TMUX', 'NVIM', 'GIT_'))}
+                    if not k.startswith(('XDG_', 'STARSHIP_', 'TMUX', 'NVIM', 'GIT_',
+                                         'LAZYVIM_PROMPT_GIT'))}
         self.env.update(HOME=str(self.home), XDG_CONFIG_HOME=str(self.home / 'config with spaces'),
                         XDG_DATA_HOME=str(self.home / 'data'), XDG_STATE_HOME=str(self.home / 'state'),
                         XDG_CACHE_HOME=str(self.home / 'cache'), TERM='xterm-256color',
@@ -48,6 +49,23 @@ class StarshipTests(unittest.TestCase):
         commit = self.run_command('git', '-C', str(work), 'rev-parse', 'HEAD').stdout.strip()[:7]
         (work / 'tracked.txt').write_text('keep\nnew\nextra\n')
         (work / 'new-file').write_text('untracked\n')
+        fast = self.run_command('starship', 'prompt', '--status', '0', '--cmd-duration', '3000', cwd=work)
+        self.assertEqual(fast.stderr, '')
+        plain_fast = re.sub(r'\x1b\[[0-9;]*m', '', fast.stdout)
+        for expected in ('main', '(' + commit + ')', '', '3s'):
+            self.assertIn(expected, plain_fast)
+        for omitted in ('?', '+2', '-1'):
+            self.assertNotIn(omitted, plain_fast)
+        timings = self.run_command('starship', 'timings', cwd=work)
+        for module in ('git_status', 'git_metrics'):
+            self.assertNotIn(module, timings.stdout + timings.stderr)
+        merge_head = work / '.git/MERGE_HEAD'
+        merge_head.write_text(self.run_command('git', '-C', str(work), 'rev-parse', 'HEAD').stdout)
+        merging = self.run_command('starship', 'prompt', cwd=work)
+        self.assertIn('MERGING', merging.stdout)
+        merge_head.unlink()
+        # Full mode retains the status and diff metrics of the original prompt.
+        self.env['STARSHIP_CONFIG'] = str(self.home / 'config with spaces/starship-full.toml')
         success = self.run_command('starship', 'prompt', '--status', '0', '--cmd-duration', '3000', cwd=work)
         self.assertEqual(success.stderr, '')
         plain = re.sub(r'\x1b\[[0-9;]*m', '', success.stdout)
@@ -92,6 +110,41 @@ class StarshipTests(unittest.TestCase):
         result = self.run_command('bash', '--noprofile', '--norc', '-c',
                                   'source "$HOME/.bashrc"; test -z "${PROMPT_COMMAND-}"')
         self.assertEqual(result.returncode, 0)
+
+    def test_prompt_modes_switch_and_persist_without_changing_hooks(self):
+        result = self.run_command('bash', '--noprofile', '--rcfile', str(self.home / '.bashrc'), '-ic', '''
+            test "$(prompt-git)" = fast || exit 1
+            test "$STARSHIP_CONFIG" = "$XDG_CONFIG_HOME/starship.toml" || exit 2
+            saved_prompt=$(declare -p PROMPT_COMMAND)
+            prompt-git full || exit 3
+            test "$STARSHIP_CONFIG" = "$XDG_CONFIG_HOME/starship-full.toml" || exit 4
+            source "$HOME/.bashrc"
+            test "$(prompt-git)" = full || exit 5
+            test "$(declare -p PROMPT_COMMAND)" = "$saved_prompt" || exit 6
+            bash --noprofile --rcfile "$HOME/.bashrc" -ic '
+                test "$(prompt-git)" = full &&
+                test "$STARSHIP_CONFIG" = "$XDG_CONFIG_HOME/starship-full.toml"
+            ' || exit 7
+            prompt-git fast || exit 8
+            test "$STARSHIP_CONFIG" = "$XDG_CONFIG_HOME/starship.toml" || exit 9
+            test "$(declare -p PROMPT_COMMAND)" = "$saved_prompt" || exit 10
+            printf 'MODES_OK\n'
+        ''')
+        self.assertIn('MODES_OK', result.stdout)
+
+    def test_invalid_prompt_mode_or_missing_config_keeps_selection(self):
+        self.run_command('bash', '--noprofile', '--rcfile', str(self.home / '.bashrc'), '-ic', '''
+            prompt-git invalid 2>/dev/null
+            test "$?" = 2 || exit 1
+            prompt-git full extra 2>/dev/null
+            test "$?" = 2 || exit 2
+            test "$(prompt-git)" = fast || exit 3
+            mv "$XDG_CONFIG_HOME/starship-full.toml" "$XDG_CONFIG_HOME/saved-full.toml"
+            prompt-git full 2>/dev/null
+            test "$?" = 1 || exit 4
+            test "$(prompt-git)" = fast || exit 5
+            test "$STARSHIP_CONFIG" = "$XDG_CONFIG_HOME/starship.toml" || exit 6
+        ''')
 
     def test_identity_tracks_tmux_and_hides_tools_locally_and_over_ssh(self):
         work = self.root / 'python-project'

@@ -3,7 +3,7 @@ return {
     "nvim-lua/plenary.nvim",
     keys = {
       {
-        "<leader>dz",
+        "<leader>dt",
         function()
           local uv = vim.uv or vim.loop
           local function notify(message, level)

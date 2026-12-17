@@ -62,11 +62,15 @@ Starship verification:
   backup/restore of the prompt configuration and executable link.
 - `RUN_STARSHIP_TESTS=1` enables real prompt rendering and Bash initialization
   tests. Set `STARSHIP_TEST_BINARY=/path/to/starship` if it is not on PATH.
-  Checks include Git status, commit hashes on branches and detached HEAD,
-  staged/unstaged line counts, Nerd Font symbols, success/error colors and
+  Checks include fast/full switching, disabled status/metrics in fast mode,
+  Git status and staged/unstaged line counts in full mode, commit hashes on
+  branches and detached HEAD, Nerd Font symbols, success/error colors and
   command duration. Identity selection is checked inside/outside tmux over
   local/SSH environments, with tool modules hidden. XDG paths with spaces and
   repeated Bash activation without duplicate prompt hooks are also covered.
+  Switching modes preserves hooks and the selection survives repeated sourcing
+  and child shells. Invalid selections and missing profile files preserve the
+  active mode. Both profiles and the Bash selector participate in backup/restore.
 - Starship 1.28.0 release checksums were verified for Linux x86_64 and ARM64.
   The x86_64 executable was run; the ARM64 executable was not run.
 

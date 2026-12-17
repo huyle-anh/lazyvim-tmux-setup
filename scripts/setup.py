@@ -141,6 +141,12 @@ class Installer:
             if '@@' in text:
                 raise RuntimeError(f'Unresolved template variable in {source}')
             (stage / name).write_text(text)
+        # Keep both profiles based on the same theme and identity settings.
+        full_prompt = (REPO / 'config/starship.toml').read_text()
+        for module in ('git_status', 'git_metrics'):
+            full_prompt = full_prompt.replace(f'[{module}]\ndisabled = true',
+                                              f'[{module}]\ndisabled = false')
+        (stage / 'starship-full.toml').write_text(full_prompt)
         hook = '\n'.join([
             BEGIN,
             'export PATH="$HOME/.local/bin:$PATH"',
@@ -148,7 +154,7 @@ class Installer:
             '  */lazyvim,*) source ' + shlex.quote(str(self.config / 'tmux/lazyvim-shell.bash')) + ' ;;',
             'esac',
             'source ' + shlex.quote(str(self.config / 'tmux/tmux-session-summary.bash')),
-            'export STARSHIP_CONFIG=' + shlex.quote(str(self.config / 'starship.toml')),
+            'source ' + shlex.quote(str(self.config / 'prompt-git.bash')),
             'case $- in',
             '  *i*) if command -v starship >/dev/null 2>&1; then',
             '         eval "$(starship init bash)"',
@@ -218,6 +224,8 @@ class Installer:
                     self.tools(stage)
                 self.replace(stage / 'nvim', self.config / 'nvim')
                 self.replace(REPO / 'config/starship.toml', self.config / 'starship.toml')
+                self.replace(stage / 'starship-full.toml', self.config / 'starship-full.toml')
+                self.replace(REPO / 'config/prompt-git.bash', self.config / 'prompt-git.bash')
                 vendor = stage / 'vendor'
                 shutil.copytree(REPO / 'vendor/oh-my-tmux', vendor)
                 vendor_target = self.data / 'lazyvim-tmux-setup/oh-my-tmux'

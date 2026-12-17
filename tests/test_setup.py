@@ -45,6 +45,10 @@ class SetupTests(unittest.TestCase):
         bashrc.write_text('# personal aliases\nalias keepme=true\n')
         prompt = self.home / 'custom config/starship.toml'
         prompt.write_text('old prompt\n')
+        full_prompt = self.home / 'custom config/starship-full.toml'
+        full_prompt.write_text('old full prompt\n')
+        prompt_selector = self.home / 'custom config/prompt-git.bash'
+        prompt_selector.write_text('# old prompt selector\n')
         (self.home / '.tmux.conf').write_text('old tmux\n')
         self.install('--skip-plugins')
         self.assertEqual(len(self.manifests()), 1)
@@ -54,6 +58,8 @@ class SetupTests(unittest.TestCase):
         self.assertIn('alias keepme=true', bashrc.read_text())
         self.assertEqual(bashrc.read_text().count(setup.BEGIN), 1)
         self.assertEqual(prompt.read_bytes(), (REPO / 'config/starship.toml').read_bytes())
+        for module in ('git_status', 'git_metrics'):
+            self.assertIn(f'[{module}]\ndisabled = false', full_prompt.read_text())
         self.assertTrue((self.home / '.tmux.conf').is_symlink())
         self.assertIn(str(self.home), (self.home / 'custom config/tmux/lazyvim.conf').read_text())
         self.assertNotIn('/home/', (self.home / 'custom config/tmux/lazyvim.conf').read_text())
@@ -64,6 +70,8 @@ class SetupTests(unittest.TestCase):
         self.assertEqual((nvim / 'old.lua').read_text(), 'old editor\n')
         self.assertEqual(bashrc.read_text(), '# personal aliases\nalias keepme=true\n')
         self.assertEqual(prompt.read_text(), 'old prompt\n')
+        self.assertEqual(full_prompt.read_text(), 'old full prompt\n')
+        self.assertEqual(prompt_selector.read_text(), '# old prompt selector\n')
         self.assertEqual((self.home / '.tmux.conf').read_text(), 'old tmux\n')
         self.assertFalse((self.home / '.local/bin/lazyvim-tmux').exists())
 

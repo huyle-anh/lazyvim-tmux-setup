@@ -189,6 +189,30 @@ The fixed `HuyLe` prompt label does not set your Git identity or change your
 Linux account. It appears only inside tmux; outside tmux the prompt shows the
 actual username and hostname. Customize the prompt in `config/starship.toml`.
 
+### Git prompt modes
+
+The default `fast` prompt shows the Git branch, commit and merge/rebase state.
+It skips Git status and added/deleted line counts to avoid scanning a large
+working tree every time Bash shows a prompt. Use `full` when you want those
+details back:
+
+```bash
+prompt-git full   # Show file status and added/deleted line counts
+prompt-git fast   # Return to the default lightweight prompt
+prompt-git        # Print the current mode
+```
+
+Switching takes effect at the next prompt without reloading Bash. The mode
+survives `source ~/.bashrc` and is inherited by child shells. To make `full`
+the default for new independent shells, put
+`export LAZYVIM_PROMPT_GIT="${LAZYVIM_PROMPT_GIT:-full}"` before the managed
+setup block in your `.bashrc`. Each existing tmux pane
+keeps its own selection; use `prompt-git full` in a pane to change it.
+
+In fast mode, run `git status --short` or `git diff --stat` when needed.
+Setup installs `starship.toml` (fast) and generates `starship-full.toml` from
+the same theme, so identity, colors and other prompt settings stay consistent.
+
 ## Updates and diagnostics
 
 From the cloned repository:
@@ -240,6 +264,26 @@ Shells already inside tmux print nothing. An existing terminal does not rerun
 startup when shown. Ctrl+/ hide/show does not repeat the list. Vim and Git editors inside the
 terminal handle Esc, `:w`, and `:wq` themselves. Fullscreen keeps the same
 shell and tmux session.
+
+### Jump to generated Zephyr Devicetree
+
+In a C/C++ buffer, put the cursor on a supported Devicetree expression such as
+`DT_NODELABEL(uart0)` or `DT_PROP(DT_NODELABEL(uart0), current_speed)` and press
+**Space `d t`**. The editor opens the generated `zephyr.dts` at the matching
+node or property. A completed build with `zephyr.dts` and
+`devicetree_generated.h` is required.
+
+To skip automatic build discovery, set the build directory in Neovim:
+
+```vim
+:lua vim.g.zephyr_build_dir = "build"
+```
+
+Relative paths start at the detected project root; absolute paths also work.
+Point to the build directory containing `zephyr/`, and update the setting when
+switching builds. Without this setting or a suitable `compile_commands.json`
+symlink, the helper searches the project and offers a choice if several builds
+are available.
 
 ### Jump between directories with zoxide + fzf
 
