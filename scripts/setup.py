@@ -152,6 +152,9 @@ class Installer:
             'case $- in',
             '  *i*) if command -v starship >/dev/null 2>&1; then',
             '         eval "$(starship init bash)"',
+            '       fi',
+            '       if command -v zoxide >/dev/null 2>&1; then',
+            '         eval "$(zoxide init bash)"',
             '       fi ;;',
             'esac', END,
         ])
@@ -307,7 +310,7 @@ def doctor():
     failed = False
     commands = ('python3', 'nvim', 'tmux', 'node', 'npm', 'npx', 'tree-sitter', 'starship',
                 'git', 'curl', 'rg', 'xclip', 'xauth', 'cc', 'c++', 'make', 'cmake', 'ninja',
-                'vim', 'fzf', 'tar', 'gzip', 'xz', 'unzip', 'gettext')
+                'vim', 'fzf', 'zoxide', 'tar', 'gzip', 'xz', 'unzip', 'gettext')
     for command in commands:
         location = shutil.which(command, path=env['PATH'])
         print(f'{command}: {location or "MISSING"}')

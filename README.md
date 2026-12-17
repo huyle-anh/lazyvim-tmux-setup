@@ -51,7 +51,7 @@ nvim
 ```
 
 Setup installs system packages (including CMake, Ninja, Vim, compilers, Git,
-ripgrep, fd-find, bat, xclip and xauth), pinned Neovim/Node/Tree-sitter/Starship/fzf
+ripgrep, fd-find, bat, xclip and xauth), pinned Neovim/Node/Tree-sitter/Starship/fzf/zoxide
 binaries, plugins, configured Mason tools/language servers and parsers.
 It waits for dependency installation and verifies plugin commits against the
 lockfile. Existing configuration is backed up; failed setup restores replaced
@@ -240,6 +240,32 @@ Shells already inside tmux print nothing. An existing terminal does not rerun
 startup when shown. Ctrl+/ hide/show does not repeat the list. Vim and Git editors inside the
 terminal handle Esc, `:w`, and `:wq` themselves. Fullscreen keeps the same
 shell and tmux session.
+
+### Jump between directories with zoxide + fzf
+
+Setup enables `z` and `zi` in interactive Bash shells, including tmux panes
+and the LazyVim terminal. Zoxide learns directories as you visit them and ranks
+matches by frequency and recency. `zi` uses the installed fzf for selection.
+
+| Command | Action |
+|---|---|
+| `z zephyr` | Jump to the highest ranked remembered directory matching `zephyr` |
+| `z zephyr drivers` | Match a remembered path using both keywords |
+| `zi zephyr` | Use fzf to choose from remembered directories matching `zephyr` |
+| `zi` | Use fzf to choose from all remembered directories |
+
+Press Enter to change directory; Esc or Ctrl+C cancels and keeps the current
+directory. The database starts empty: visit projects with `cd` first, or seed
+one explicitly with `zoxide add /path/to/project`. `cd` keeps its usual Bash
+behavior. After jumping, use `ff` or `fs` to search the selected project.
+
+Setup installs zoxide 0.11.0 from its official Linux release with SHA-256
+verification. `--skip-tools` uses your existing zoxide and fzf; the pinned
+zoxide requires fzf 0.51.0 or newer for interactive selection. Initialization
+runs after Starship and is safe to repeat with `source ~/.bashrc`.
+Zoxide stores its history under `${XDG_DATA_HOME:-$HOME/.local/share}/zoxide`;
+setup backup/restore leaves that navigation history in place.
+See the [zoxide documentation](https://github.com/ajeetdsouza/zoxide#readme).
 
 ### Find files and text in Bash
 

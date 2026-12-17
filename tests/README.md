@@ -76,6 +76,14 @@ inside tmux. Normal shells list only the outer server and LazyVim lists only
 its dedicated server. Tests ensure that an empty server does not fall back to
 the other server. These cases are also checked with real tmux servers and PTYs.
 
+`RUN_ZOXIDE_TESTS=1` enables real zoxide/Bash integration checks. It requires
+zoxide, fzf and Starship; `ZOXIDE_TEST_BINARY` can select a zoxide executable.
+Tests use temporary HOME/XDG paths and an isolated navigation database to check
+directory learning, `z` jumps, real fzf selection/cancellation through `zi`,
+noninteractive shells and repeated sourcing alongside Starship. Activation is
+checked in normal, tmux and LazyVim terminal environments. CI enables these
+tests after installing the pinned tools.
+
 Session tables are checked for long and wide-character names, right-aligned
 window counts, attached/detached labels and no extra blank lines.
 

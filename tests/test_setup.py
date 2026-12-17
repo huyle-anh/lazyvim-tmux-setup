@@ -152,6 +152,8 @@ class SetupTests(unittest.TestCase):
         lock = json.loads((REPO / 'tools.lock.json').read_text())
         self.assertEqual(lock['fzf']['binaries'], ['fzf'])
         self.assertEqual(set(lock['fzf']['assets']), {'x86_64', 'aarch64'})
+        self.assertEqual(lock['zoxide']['binaries'], ['zoxide'])
+        self.assertEqual(set(lock['zoxide']['assets']), {'x86_64', 'aarch64'})
 
     def test_bad_download_digest_never_installs_asset(self):
         source = self.root / 'asset'
