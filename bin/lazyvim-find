@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Terminal file/content picker; opaque records keep filenames out of shell code."""
+import base64
+import json
+import os
+from pathlib import Path
+import shlex
+import shutil
+import signal
+import subprocess
+import sys
+
+
+def require(*names):
+    for name in names:
+        if executable := shutil.which(name):
+            return executable
+    raise RuntimeError('Missing ' + '/'.join(names) + '; rerun ./setup.sh.')
+
+
+def record(path, line=1, text=None):
+    token = base64.urlsafe_b64encode(json.dumps([path, line]).encode()).decode()
+    label = path if text is None else f'{path}:{line}: {text.rstrip()}'
+    # One result per line, even when filenames/content contain control characters.
+    label = ''.join(c if c.isprintable() else repr(c)[1:-1] for c in label)
+    print(token + '\t' + label, flush=True)
+
+
+def unpack(token):
+    return json.loads(base64.urlsafe_b64decode(token))
+
+
+def search(query):
+    if not query.strip():
+        return 0
+    command = [require('rg'), '--no-config', '--json', '--fixed-strings', '--smart-case', '--', query, '.']
+    with subprocess.Popen(command, stdout=subprocess.PIPE) as process:
+        try:
+            for raw in process.stdout:
+                item = json.loads(raw)
+                if item['type'] != 'match':
+                    continue
+                data = item['data']
+                def value(field):
+                    return field.get('text') if 'text' in field else os.fsdecode(base64.b64decode(field['bytes']))
+                record(value(data['path']), data['line_number'], value(data['lines']))
+            status = process.wait()
+        finally:
+            if process.poll() is None:
+                process.terminate()
+    return 0 if status in (0, 1) else status
+
+
+def files():
+    finder = shutil.which('fd') or shutil.which('fdfind')
+    command = [finder, '--type', 'f', '--print0'] if finder else [require('rg'), '--no-config', '--files', '-0']
+    result = subprocess.run(command, stdout=subprocess.PIPE)
+    if result.returncode not in (0, 1):
+        raise RuntimeError('File enumeration failed.')
+    for path in result.stdout.split(b'\0'):
+        if path:
+            record(os.fsdecode(path))
+
+
+def main():
+    mode = sys.argv[1] if len(sys.argv) > 1 else '--help'
+    args = sys.argv[2:]
+    if mode == '--search':
+        return search(args[0])
+    if mode == '--files':
+        files()
+        return 0
+    if mode == '--preview':
+        path, line = unpack(args[0])
+        return subprocess.call([require('bat', 'batcat'), '--color=always', '--paging=never',
+                                '--style=numbers', '--highlight-line', str(line),
+                                '--line-range', f'{max(1, line - 15)}:{line + 100}', '--', path])
+    if mode not in ('ff', 'fs') or args == ['--help']:
+        print('Usage: ff [filename query] | fs [literal text]\n'
+              'Search below the current directory; respects ignore files.\n'
+              'Enter opens Vim at the result; Esc/Ctrl+C cancels.\n'
+              'Set LAZYVIM_FIND_EDITOR to override Vim (for example: nvim).')
+        return 0
+    require('bat', 'batcat')
+    require('rg')
+    executable = shlex.quote(str(Path(__file__).resolve()))
+    query = ' '.join(args)
+    command = [require('fzf'), '--delimiter=\t', '--with-nth=2..', '--layout=reverse',
+               '--border', '--prompt=' + mode + '> ', '--query=' + query,
+               '--header=Enter: open | Esc: cancel', '--preview-window=right:55%:wrap',
+               '--preview=' + executable + ' --preview {1}']
+    env = os.environ.copy()
+    # A user's global fzf bindings/options must not change the record protocol.
+    env.pop('FZF_DEFAULT_OPTS', None)
+    env.pop('FZF_DEFAULT_OPTS_FILE', None)
+    env['SHELL'] = '/bin/bash'
+    producer = None
+    try:
+        if mode == 'fs':
+            reload = executable + ' --search {q}'
+            command += ['--disabled', '--bind=change:reload:sleep 0.15; ' + reload]
+            arguments = ['--search', query]
+        else:
+            arguments = ['--files']
+        producer = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), *arguments],
+                                    stdout=subprocess.PIPE, start_new_session=True)
+        result = subprocess.run(command, stdin=producer.stdout, stdout=subprocess.PIPE, env=env)
+    finally:
+        if producer:
+            producer.stdout.close()
+            if producer.poll() is None:
+                try:
+                    os.killpg(producer.pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+            producer.wait()
+    if result.returncode in (1, 130):
+        return 0
+    if result.returncode:
+        return result.returncode
+    if not result.stdout.strip():
+        return 0
+    path, line = unpack(result.stdout.split(b'\t', 1)[0])
+    editor = shlex.split(os.environ.get('LAZYVIM_FIND_EDITOR', 'vim'))
+    if not editor:
+        raise RuntimeError('LAZYVIM_FIND_EDITOR must name a Vim-compatible editor.')
+    for key in ('NVIM', 'NVIM_LISTEN_ADDRESS', 'VIM', 'VIMRUNTIME'):
+        env.pop(key, None)
+    return subprocess.call([*editor, '+' + str(line), '--', path], env=env)
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main())
+    except BrokenPipeError:
+        # fzf can close its input as soon as the user selects/cancels.
+        os._exit(0)
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except (RuntimeError, OSError, ValueError) as error:
+        print('Search: ' + str(error), file=sys.stderr)
+        sys.exit(2)

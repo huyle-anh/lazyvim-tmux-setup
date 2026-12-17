@@ -307,7 +307,7 @@ def doctor():
     failed = False
     commands = ('python3', 'nvim', 'tmux', 'node', 'npm', 'npx', 'tree-sitter', 'starship',
                 'git', 'curl', 'rg', 'xclip', 'xauth', 'cc', 'c++', 'make', 'cmake', 'ninja',
-                'vim', 'tar', 'gzip', 'xz', 'unzip', 'gettext')
+                'vim', 'fzf', 'tar', 'gzip', 'xz', 'unzip', 'gettext')
     for command in commands:
         location = shutil.which(command, path=env['PATH'])
         print(f'{command}: {location or "MISSING"}')
@@ -315,6 +315,9 @@ def doctor():
     finder = shutil.which('fd', path=env['PATH']) or shutil.which('fdfind', path=env['PATH'])
     print(f'fd/fdfind: {finder or "MISSING"}')
     failed |= finder is None
+    preview = shutil.which('bat', path=env['PATH']) or shutil.which('batcat', path=env['PATH'])
+    print(f'bat/batcat: {preview or "MISSING"}')
+    failed |= preview is None
     lock = json.loads((REPO / 'tools.lock.json').read_text())
     for name, tool in lock.items():
         if name == 'sources':

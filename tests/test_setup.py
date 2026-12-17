@@ -146,8 +146,12 @@ class SetupTests(unittest.TestCase):
         env = dict(self.env, PATH=str(fake) + os.pathsep + self.env['PATH'], APT_TEST_LOG=str(log))
         subprocess.run([str(REPO / 'setup.sh')], env=env, check=True, capture_output=True)
         packages = log.read_text().splitlines()[-1].split()
-        for package in ('cmake', 'ninja-build', 'vim', 'python3-venv', 'build-essential'):
+        for package in ('cmake', 'ninja-build', 'vim', 'python3-venv', 'build-essential',
+                        'ripgrep', 'fd-find', 'bat'):
             self.assertIn(package, packages)
+        lock = json.loads((REPO / 'tools.lock.json').read_text())
+        self.assertEqual(lock['fzf']['binaries'], ['fzf'])
+        self.assertEqual(set(lock['fzf']['assets']), {'x86_64', 'aarch64'})
 
     def test_bad_download_digest_never_installs_asset(self):
         source = self.root / 'asset'

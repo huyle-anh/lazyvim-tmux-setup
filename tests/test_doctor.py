@@ -67,6 +67,13 @@ class DoctorTests(unittest.TestCase):
         self.assertEqual(status, 1)
         self.assertIn('cmake: MISSING', output)
 
+    def test_missing_search_dependencies_are_failures(self):
+        for missing in (('fzf',), ('bat', 'batcat')):
+            with self.subTest(missing=missing):
+                status, output = self.doctor(missing=missing)
+                self.assertEqual(status, 1)
+                self.assertIn('MISSING', output)
+
     def test_missing_dependency_report_is_failure(self):
         self.report.unlink()
         status, output = self.doctor()

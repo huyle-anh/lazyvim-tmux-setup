@@ -41,7 +41,8 @@
     "https://github.com/neovim/neovim/releases/expanded_assets/v0.12.6",
     "https://nodejs.org/dist/v24.22.1/SHASUMS256.txt",
     "https://github.com/tree-sitter/tree-sitter/releases/expanded_assets/v0.27.1",
-    "https://github.com/starship/starship/releases/tag/v1.28.0"
+    "https://github.com/starship/starship/releases/tag/v1.28.0",
+    "https://github.com/junegunn/fzf/releases/download/v0.76.0/fzf_0.76.0_checksums.txt"
   ],
   "tree-sitter": {
     "version": "0.27.1",
@@ -60,6 +61,24 @@
         "sha256": "404be5d54a4955571c4067c21d4699660eab3a534cefb0659341b207f7139ec5",
         "directory": "tree-sitter",
         "format": "gzip"
+      }
+    }
+  },
+  "fzf": {
+    "version": "0.76.0",
+    "binaries": ["fzf"],
+    "assets": {
+      "x86_64": {
+        "url": "https://github.com/junegunn/fzf/releases/download/v0.76.0/fzf-0.76.0-linux_amd64.tar.gz",
+        "sha256": "7eb7b8db41cd3d996979cc816e79221613aa841ab895943b4156fca44177d4a5",
+        "directory": ".",
+        "bin_directory": "."
+      },
+      "aarch64": {
+        "url": "https://github.com/junegunn/fzf/releases/download/v0.76.0/fzf-0.76.0-linux_arm64.tar.gz",
+        "sha256": "1c392676742a34bbadbfd8d8b5223836016a6da9afdc35e6785e32d57d5e85b4",
+        "directory": ".",
+        "bin_directory": "."
       }
     }
   },

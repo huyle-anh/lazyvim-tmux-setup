@@ -51,7 +51,7 @@ nvim
 ```
 
 Setup installs system packages (including CMake, Ninja, Vim, compilers, Git,
-ripgrep, fd-find, xclip and xauth), pinned Neovim/Node/Tree-sitter/Starship
+ripgrep, fd-find, bat, xclip and xauth), pinned Neovim/Node/Tree-sitter/Starship/fzf
 binaries, plugins, configured Mason tools/language servers and parsers.
 It waits for dependency installation and verifies plugin commits against the
 lockfile. Existing configuration is backed up; failed setup restores replaced
@@ -238,6 +238,33 @@ Shells already inside tmux print nothing. An existing terminal does not rerun
 startup when shown. Ctrl+/ hide/show does not repeat the list. Vim and Git editors inside the
 terminal handle Esc, `:w`, and `:wq` themselves. Fullscreen keeps the same
 shell and tmux session.
+
+### Find files and text in Bash
+
+These commands work in a regular terminal, tmux and the LazyVim terminal:
+
+| Command | Action |
+|---|---|
+| `ff` / `ff uart` | Find files, optionally starting with a fuzzy filename query |
+| `fs` / `fs uart_init` | Search literal text; results update as you type |
+
+Use arrow keys to select, see a colored preview on the right, and press Enter
+to open Vim at the selected line. Esc or Ctrl+C cancels. Searches start in the
+current directory, respect ignore files, and skip hidden files by default.
+Text search uses smart case: lowercase queries ignore case; uppercase makes
+the search case-sensitive. Empty text queries do not scan the directory.
+
+The helpers recognize Ubuntu's `batcat` and `fdfind` executable names.
+Setup installs fzf 0.76.0 from its official release with SHA-256 verification,
+ahead of any system fzf on PATH. `--skip-tools` keeps your existing fzf instead.
+To use a different Vim-compatible editor, add this to your own `.bashrc`:
+
+```bash
+export LAZYVIM_FIND_EDITOR='nvim'
+```
+
+The default is `vim`, independent of the surrounding LazyVim editor. These
+commands do not change LazyVim's Space `f f` and Space `s g` shortcuts.
 
 ### tmux inside LazyVim
 

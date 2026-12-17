@@ -99,3 +99,14 @@ Integration teardown waits for private tmux pane shells and background jobs
 to exit before deleting temporary HOME directories. A delayed history-writer
 regression covers the cleanup race; remaining private test processes are
 terminated after a bounded grace period. No live user servers are targeted.
+
+Terminal search tests use real ripgrep on an isolated Git repository to check
+ignored/hidden files, literal smart-case searches and filenames with spaces,
+quotes, colons and Unicode. A fake editor records the selected file/line and
+checks isolation from parent Neovim variables. When fzf and bat are installed,
+tests also exercise actual PTY selection, live search reloads, shell quoting
+and colored previews. The installer checks required search packages and doctor
+reports missing fzf or bat/batcat.
+The search UI is checked with pinned fzf 0.76.0; compatibility was also verified
+with fzf 0.29. Both release archives (x86_64/ARM64) were checked against official
+SHA-256 checksums; only the x86_64 executable was run.
