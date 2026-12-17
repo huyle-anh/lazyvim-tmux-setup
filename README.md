@@ -230,7 +230,9 @@ Keys separated by "then" are pressed sequentially. The LazyVim leader is Space.
 | Select text and release the mouse | Copy the selection |
 
 A new terminal starts in Bash. Hiding it preserves its shell and any attached
-session. New shells outside tmux show a session table once, with Session,
+session. Reopening with Ctrl+/ selects window 1 in that terminal's attached
+session, if window 1 exists. A plain Bash terminal remains unattached.
+New shells outside tmux show a session table once, with Session,
 Windows and Status columns. Each terminal lists only its own server:
 normal terminals use the outer server, and LazyVim uses its dedicated server.
 An empty server prints `Tmux sessions: none` without looking at another server.

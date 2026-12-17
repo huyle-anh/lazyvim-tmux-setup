@@ -40,6 +40,9 @@ alternative, and prefix + Esc sending a literal backtick to the shell.
 F6 fullscreen checks use real Neovim windows and tmux: resize/restore, resizing
 the editor while fullscreen, Ctrl+/ hide/show retention, unchanged terminal
 channel/session, independent terminal geometry and bottom-split restoration.
+Ctrl+/ reopening selects window 1 only in the attached terminal's session;
+hiding keeps its current window, unrelated sessions remain unchanged, missing
+window 1 is tolerated and a detached shell is never attached automatically.
 
 Clipboard regression tests cover stale DISPLAY fallback through known tmux
 servers, unchanged selection bytes on retry, timeouts, read-only checks and
