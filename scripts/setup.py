@@ -317,7 +317,7 @@ def doctor():
     env['PATH'] = str(installer.bin) + os.pathsep + env.get('PATH', '')
     failed = False
     commands = ('python3', 'nvim', 'tmux', 'node', 'npm', 'npx', 'tree-sitter', 'starship',
-                'git', 'curl', 'rg', 'xclip', 'xauth', 'cc', 'c++', 'make', 'cmake', 'ninja',
+                'git', 'gh', 'curl', 'rg', 'xclip', 'xauth', 'cc', 'c++', 'make', 'cmake', 'ninja',
                 'vim', 'fzf', 'zoxide', 'tar', 'gzip', 'xz', 'unzip', 'gettext')
     for command in commands:
         location = shutil.which(command, path=env['PATH'])

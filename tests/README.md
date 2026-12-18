@@ -14,7 +14,7 @@ Completed validation on Linux x86_64:
 
 - Installer unit tests and the optional real tmux/PTY integration test passed.
 - Pinned Neovim, Node and Tree-sitter CLI downloaded and verified by SHA-256.
-- All 44 plugins checked out at the expected lockfile commits.
+- All plugins checked out at the expected lockfile commits.
 - Mason tool and Tree-sitter parser setup completed without startup configuration errors.
 - Actual Neovim TUI smoke: Ctrl+/, fresh Bash with an existing session, explicit
   attach, hide/show preserving the same terminal channel, detach and shell exit.
@@ -22,6 +22,28 @@ Completed validation on Linux x86_64:
 
 Tests use temporary HOME, XDG and socket namespaces. They do not replace the
 working user's configuration or detach their tmux clients.
+
+`RUN_OCTO_TESTS=1` checks the complete pinned LazyVim/Octo integration after
+plugins have been installed. `OCTO_TEST_PLUGIN_DIR` can select the source
+plugin directory. Tests extract the lockfile revisions into an isolated HOME
+and use a local-only `gh` fixture: no credentials, network requests or posted
+reviews are involved. They verify lazy loading, Space g p, the actual Snacks
+PR provider/CLI request, mini.icons and a two-sided review layout with comment
+keymaps. Issue creation checks cover missing, null, empty and existing template
+lists and reject repository access errors. A local GitHub simulation starts
+with zero Issues, accepts exactly one fixture creation request and verifies
+that Issue #1 opens in an editable Octo buffer. CI enables this check after
+the full installer.
+The PR picker also verifies local account lookup and fallback for missing
+settings, token-based authentication and dynamic `gh_env` providers.
+Real Snacks picker tests cover 205-item PR/Issue lists, visible counts/key hints,
+empty/local-filter results, loading more without clearing the filter, server
+search, transient failure/retry, invalid responses/cursors, and ignoring late
+responses after closing or changing search. Each action requests one page.
+
+The same isolated integration also checks Diffview+: no startup load, existing
+Snacks keymaps, mini.icons, real Git working-tree and merge-base diffs, file
+history with spaces in its path, and preserving source buffers and local edits.
 
 Devicetree navigation checks use real Neovim/ripgrep and temporary source and
 generated files. They cover nested/multiline macros, arbitrary/ignored build

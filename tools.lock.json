@@ -43,7 +43,8 @@
     "https://github.com/tree-sitter/tree-sitter/releases/expanded_assets/v0.27.1",
     "https://github.com/starship/starship/releases/tag/v1.28.0",
     "https://github.com/junegunn/fzf/releases/download/v0.76.0/fzf_0.76.0_checksums.txt",
-    "https://api.github.com/repos/ajeetdsouza/zoxide/releases/tags/v0.11.0"
+    "https://api.github.com/repos/ajeetdsouza/zoxide/releases/tags/v0.11.0",
+    "https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_checksums.txt"
   ],
   "tree-sitter": {
     "version": "0.27.1",
@@ -62,6 +63,22 @@
         "sha256": "404be5d54a4955571c4067c21d4699660eab3a534cefb0659341b207f7139ec5",
         "directory": "tree-sitter",
         "format": "gzip"
+      }
+    }
+  },
+  "gh": {
+    "version": "2.108.0",
+    "binaries": ["gh"],
+    "assets": {
+      "x86_64": {
+        "url": "https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_linux_amd64.tar.gz",
+        "sha256": "09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e",
+        "directory": "gh_2.108.0_linux_amd64"
+      },
+      "aarch64": {
+        "url": "https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_linux_arm64.tar.gz",
+        "sha256": "46bb1b078dc84ce817b6a14dc1eeb3e1d7c7e6c16f61a84b73ed8a2f4466df02",
+        "directory": "gh_2.108.0_linux_arm64"
       }
     }
   },

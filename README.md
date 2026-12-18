@@ -51,7 +51,7 @@ nvim
 ```
 
 Setup installs system packages (including CMake, Ninja, Vim, compilers, Git,
-ripgrep, fd-find, bat, xclip and xauth), pinned Neovim/Node/Tree-sitter/Starship/fzf/zoxide
+ripgrep, fd-find, bat, xclip and xauth), pinned Neovim/Node/Tree-sitter/Starship/fzf/zoxide/gh
 binaries, plugins, configured Mason tools/language servers and parsers.
 It waits for dependency installation and verifies plugin commits against the
 lockfile. Existing configuration is backed up; failed setup restores replaced
@@ -175,6 +175,109 @@ Follow the displayed URL/device-code instructions in your local browser. Then
 check with `:Copilot auth info`; use `:CopilotChat` to open chat. Credentials
 are created on this machine and are not copied from the setup repository.
 See [Copilot authentication](https://github.com/zbirenbaum/copilot.lua#authentication).
+
+### GitHub PR reviews: Octo.nvim
+
+Setup enables LazyVim's Octo extra and installs GitHub CLI (`gh`) 2.108.0 from
+official Linux x86_64/ARM64 releases with SHA-256 verification. Octo and its
+dependencies are pinned in `config/nvim/lazy-lock.json`. With `--skip-tools`,
+provide a recent `gh` yourself. Authenticate on the machine running Neovim:
+
+```bash
+gh auth login
+gh auth status
+```
+
+Then open Neovim in a GitHub repository and use **Space `g p`** to list PRs
+or **Space `g i`** for Issues. The picker loads 100 open items at a time and
+shows progress such as `Loaded 100/3102 · More available`. The keys are shown below
+the input: **Ctrl+l** appends the next page; **Ctrl+g** searches GitHub across
+the repository, including items not loaded locally and closed/merged items.
+The search prompt accepts GitHub qualifiers such as `author:LOGIN`,
+`label:bug` or `is:open`. An empty search returns to the original list;
+cancelling leaves the current list unchanged. Space `g P` keeps Octo's search.
+
+Typing in the picker filters only loaded items. If none match, the title says
+`No matches in 100/3102` and points to Ctrl+l / Ctrl+g. Loading, exhausted
+pages and retryable API failures have distinct states. Loading more preserves
+the filter and existing results. GitHub search has a 1,000-result limit; the
+picker asks you to narrow the search when the server's matching total exceeds
+the available pages. Normal PR/Issue lists can continue through all pages.
+
+Open a specific PR by number or URL:
+
+```vim
+:Octo pr edit 123
+:Octo https://github.com/owner/repo/pull/123
+:Octo review
+```
+
+Create an issue with `:Octo issue create` or `:Octo issue create OWNER/REPO`.
+Choose a template, enter a title and answer whether to use the current buffer
+as the body. Octo creates the issue during this flow, then opens its buffer;
+edit the title/body there and use `:w` to update GitHub. Setup handles missing
+or null issue-template lists in the pinned Octo version.
+Repositories with no existing Issues are supported. The repository must have
+Issues enabled, and the active `gh` account must have access. Check failures
+with `gh repo view OWNER/REPO` and `gh auth status`; GitHub can return
+`NOT_FOUND` for a private repository the active account cannot access. Octo
+reports template API access errors before attempting to create an issue.
+
+The review tab shows changed files and a two-sided diff. Use `]q` / `[q` to
+move between files. In a diff buffer, `<localleader>ca` adds a line/range
+comment and `<localleader>sa` adds a suggestion. LazyVim's local leader is
+backslash (`\`), so press `\ c a` for a review comment. Save the comment with
+`:w`, then use `:Octo review submit` when ready. The submit window supports
+Ctrl+A to approve, Ctrl+R to request changes, and Ctrl+M to submit a comment.
+`:checkhealth octo` checks the integration and GitHub authentication.
+
+Octo loads on its command/keymaps or an `octo://` buffer, uses the existing
+Snacks picker and mini.icons, and does not add Telescope or a separate file-icon
+plugin. The first request reads the active account name locally with
+`gh config get user --host HOST` to avoid a redundant synchronous authentication
+request. Token-based/dynamic environments or missing local account settings use
+Octo's original lookup. PR/Issue lists load fresh from GitHub with explicit pagination;
+opening a picker or highlighting its summary does not load every page or PR body.
+GitHub Projects v2 is disabled by default because PR review does not
+require project-management scopes. GitHub login and PR access remain specific
+to your account; setup does not store or copy authentication tokens.
+See [Octo usage](https://github.com/pwntester/octo.nvim#-pr-reviews).
+
+### Local diffs and PR source review: Diffview+
+
+Setup installs [Diffview+](https://github.com/dlyongemallo/diffview-plus.nvim)
+v0.40 at the revision in `config/nvim/lazy-lock.json`. It loads on its commands
+or keymaps, uses the existing mini.icons provider and requires only Git.
+
+| Key | Action |
+| --- | --- |
+| Space `g v` | Open working-tree/staged changes in Diffview |
+| Space `g V` | Git history for the current source file |
+| Space `g H` | Git history for the repository |
+| Space `g q` | Close the current Diffview tab |
+
+Space `g d` keeps the Snacks diff picker, and Space `g D` keeps the Gitsigns
+diff for the current file. In Diffview, use Tab / Shift+Tab or `]q` / `[q` to
+switch files, `]c` / `[c` to navigate diff hunks, and `g?` for help.
+
+For a GitHub PR, open it with Space `g p` and use `:Octo pr checkout` to check
+out its source locally. Fetch the actual target branch from its GitHub remote.
+For example, when the PR targets `main` on `origin`:
+
+```bash
+git fetch origin main
+```
+
+```vim
+:DiffviewOpen origin/main...HEAD
+```
+
+The triple dot compares the PR's commits against the merge base. Add
+`--imply-local` to show the working-tree files on the right, with normal LSP
+navigation and editing; this also includes your uncommitted edits to those
+files. Use the PR's actual target branch and remote (for example `upstream`
+when `origin` is GitLab). Return to Octo review for GitHub line comments and
+`:Octo review submit`; Diffview's local file edits are saved to disk.
 
 ### Git identity: before creating commits
 

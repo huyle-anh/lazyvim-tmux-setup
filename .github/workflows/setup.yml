@@ -34,6 +34,6 @@ jobs:
         run: |
           sudo -H -u editor-test -- env \
             PATH="/home/editor-test/.local/bin:/usr/local/bin:/usr/bin:/bin" \
-            RUN_TMUX_TESTS=1 RUN_NVIM_TESTS=1 RUN_STARSHIP_TESTS=1 RUN_LSP_TESTS=1 RUN_ZOXIDE_TESTS=1 \
+            RUN_TMUX_TESTS=1 RUN_NVIM_TESTS=1 RUN_STARSHIP_TESTS=1 RUN_LSP_TESTS=1 RUN_ZOXIDE_TESTS=1 RUN_OCTO_TESTS=1 \
             PYTHONDONTWRITEBYTECODE=1 \
             python3 -m unittest discover -s "$GITHUB_WORKSPACE/tests" -v

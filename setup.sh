@@ -31,4 +31,5 @@ if (( install_system )); then
     python3 python3-venv tmux xclip xauth ripgrep fd-find build-essential gettext \
     cmake ninja-build vim bat
 fi
+# Pinned binaries (including GitHub CLI/gh for Octo) come from tools.lock.json.
 exec python3 "$REPO_DIR/scripts/setup.py" "$@"
