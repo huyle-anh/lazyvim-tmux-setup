@@ -23,6 +23,16 @@ Completed validation on Linux x86_64:
 Tests use temporary HOME, XDG and socket namespaces. They do not replace the
 working user's configuration or detach their tmux clients.
 
+Devicetree navigation checks use real Neovim/ripgrep and temporary source and
+generated files. They cover nested/multiline macros, arbitrary/ignored build
+paths, remembered project selections, negative-cache expiry, refresh and
+compile database links. Warm navigation must avoid re-reading generated files;
+header-only rebuilds, DTS line changes and unsaved C/DTS buffers invalidate
+the right data. Source candidates cover labels, aliases, chosen, compatible,
+external Zephyr roots and missing generated files. Delayed/out-of-order process
+results and rebuilds during selection must not steal focus or use stale data.
+Startup checks ensure the module and file discovery stay unloaded until needed.
+
 Editor isolation regression coverage:
 
 - Parent Neovim/editor variables are absent in the initial terminal shell.

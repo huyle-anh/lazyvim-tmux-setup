@@ -270,8 +270,9 @@ shell and tmux session.
 In a C/C++ buffer, put the cursor on a supported Devicetree expression such as
 `DT_NODELABEL(uart0)` or `DT_PROP(DT_NODELABEL(uart0), current_speed)` and press
 **Space `d t`**. The editor opens the generated `zephyr.dts` at the matching
-node or property. A completed build with `zephyr.dts` and
-`devicetree_generated.h` is required.
+node or property when `zephyr.dts` and `devicetree_generated.h` are available.
+A CMake configuration with `west build --cmake-only` is sufficient; compiling
+the firmware is not required.
 
 To skip automatic build discovery, set the build directory in Neovim:
 
@@ -283,7 +284,35 @@ Relative paths start at the detected project root; absolute paths also work.
 Point to the build directory containing `zephyr/`, and update the setting when
 switching builds. Without this setting or a suitable `compile_commands.json`
 symlink, the helper searches the project and offers a choice if several builds
-are available.
+are available. Build discovery runs in the background and includes ignored and
+hidden build directories, regardless of their names. The selected build is
+remembered for each project during the current Neovim session.
+
+Header/DTS indexes and parsed C expressions are cached with bounded memory use.
+Rebuilds and unsaved buffer changes invalidate the corresponding cached data.
+To discover a newly added build, select a different one, or clear the caches:
+
+```vim
+:ZephyrDtsRefresh
+```
+
+Then press **Space `d t`** again. A configured `zephyr_build_dir` or suitable
+compile database symlink still takes precedence; change/unset it to select a
+different build through automatic discovery. Empty discovery results expire
+after two seconds so a first build can be found without restarting Neovim.
+
+If generated files are unavailable, the helper searches `.dts`, `.dtsi` and
+`.overlay` sources asynchronously. The list shows paths, line numbers and code
+excerpts for declarations/overrides, aliases, chosen properties or compatible
+nodes. These are **candidates**: the active board, overlay order and instance
+numbers are not resolved. Even a single candidate requires selection. Generated
+`zephyr.dts` files are excluded from this source fallback.
+
+Source search covers the project plus `dts/` and `boards/` under `ZEPHYR_BASE`
+when outside the project. A conventional `<west-workspace>/zephyr` checkout is
+also detected through `.west`; set `ZEPHYR_BASE` for a different checkout path.
+No workspace indexing runs at startup. Searches are cancelled on a new request,
+and their results cannot move a cursor/window/buffer whose context has changed.
 
 ### Jump between directories with zoxide + fzf
 
