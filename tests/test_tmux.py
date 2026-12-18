@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import pty
 import select
+import shlex
 import shutil
 import subprocess as s
 import tempfile
@@ -68,7 +69,10 @@ class TmuxTests(unittest.TestCase):
                     if predicate():
                         return
                     pump()
-                self.fail('Timed out: ' + output[-500:].decode(errors='replace'))
+                details = tm('list-clients', '-F', '#{session_name}:#{window_index} table=#{client_key_table}', check=False)
+                details += '\nprefix=' + tm('show-options', '-v', '-t', 'one', 'prefix', check=False)
+                details += '\nbinding=' + tm('list-keys', '-T', 'prefix', '`', check=False)
+                self.fail('Timed out: ' + details + '\n' + output[-500:].decode(errors='replace'))
 
             def send(data):
                 os.write(master, data)
@@ -97,10 +101,49 @@ class TmuxTests(unittest.TestCase):
                 self.assertEqual(tm('show-options', '-g', 'prefix'), 'prefix `')
                 self.assertEqual(tm('show-options', '-g', 'prefix2'), 'prefix2 C-a')
                 tm('new-session', '-d', '-s', 'two')
-                send(b'``')
+                # Tab still switches sessions, including a freshly attached client.
+                send(b'`\t')
                 until(lambda: tm('list-clients', '-F', '#{session_name}') == 'two')
-                send(b'``')
+                send(b'`\t')
                 until(lambda: tm('list-clients', '-F', '#{session_name}') == 'one')
+                # A session with one window must not jump to another session.
+                send(b'``')
+                self.assertEqual(tm('list-clients', '-F', '#{session_name}'), 'one')
+                tm('new-window', '-d', '-t', 'one:2', '-n', 'build')
+                tm('new-window', '-d', '-t', 'one:3', '-n', 'logs')
+                for target in ('one:2', 'one:3'):
+                    tm('send-keys', '-t', target, "printf 'WINDOW_READY\\n'", 'Enter')
+                    until(lambda: any(line.startswith('WINDOW_READY')
+                                      for line in tm('capture-pane', '-p', '-t', target).splitlines()))
+                tm('select-window', '-t', 'one:2')
+                send(b'``')
+                until(lambda: tm('display-message', '-p', '-t', 'one', '#{window_index}') == '1')
+                send(b'``')
+                until(lambda: tm('display-message', '-p', '-t', 'one', '#{window_index}') == '2')
+                # The pair follows window history rather than fixed indices 1/2.
+                tm('select-window', '-t', 'one:3')
+                send(b'``')
+                until(lambda: tm('display-message', '-p', '-t', 'one', '#{window_index}') == '2')
+                send(b'``')
+                until(lambda: tm('display-message', '-p', '-t', 'one', '#{window_index}') == '3')
+                self.assertEqual(tm('list-clients', '-F', '#{session_name}'), 'one')
+                self.assertEqual(tm('display-message', '-p', '-t', 'two', '#{window_index}'), '1')
+                # Updating files alone cannot change a running server's old binding.
+                legacy = shlex.quote(str(home / '.local/bin/lazyvim-last-session')) + ' #{q:client_name}'
+                tm('bind-key', '`', 'run-shell', legacy)
+                panes_before = tm('list-panes', '-a', '-F', '#{pane_id}:#{pane_pid}')
+                result = s.run([str(REPO / 'setup.sh'), '--no-system-deps', '--skip-tools', '--skip-plugins'],
+                               env=env, capture_output=True, text=True, check=True)
+                self.assertIn('tmux -L lazyvim source-file', result.stdout)
+                self.assertIn('lazyvim-last-session', tm('list-keys', '-T', 'prefix', '`'))
+                send(b'`r')
+                until(lambda: 'last-window' in tm('list-keys', '-T', 'prefix', '`'))
+                self.assertEqual(tm('list-panes', '-a', '-F', '#{pane_id}:#{pane_pid}'), panes_before)
+                self.assertEqual(tm('display-message', '-p', '-t', 'one', '#{window_index}'), '3')
+                send(b'``')
+                until(lambda: tm('display-message', '-p', '-t', 'one', '#{window_index}') == '2')
+                self.assertEqual(tm('list-clients', '-F', '#{session_name}'), 'one')
+                tm('select-window', '-t', 'one:1')
                 send(b"printf 'LITERAL:%s\\n' '")
                 send(b'`\x1b')
                 send(b"'\r")

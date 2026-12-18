@@ -226,6 +226,16 @@ hash -r
 ```
 
 Restart Neovim. Reload an existing inner tmux server with **backtick, then `r`**.
+Rerunning setup updates configuration files; a running tmux server keeps its
+old key bindings until reloaded, even if Neovim is restarted. You can reload
+the inner server directly without stopping sessions or their programs:
+
+```bash
+tmux -L lazyvim source-file "${XDG_CONFIG_HOME:-$HOME/.config}/tmux/lazyvim.conf"
+```
+
+To verify the double-backtick binding, run
+``tmux -L lazyvim list-keys -T prefix '`'``. It should show `last-window`.
 
 Doctor checks commands, pinned tool versions, Mason executable links and parser
 loading without installing anything. It does not validate local fonts, Copilot
@@ -385,8 +395,10 @@ Inside tmux, create another session using **backtick, then `:`**, followed by
 
 | Keys | Action |
 |---|---|
-| Backtick twice | Toggle the two most recently used sessions |
-| Backtick, then Tab | Same session-switching action |
+| Backtick twice | Toggle the two most recently used windows in the current session |
+| Backtick, then Tab | Toggle the two most recently used sessions |
+| Backtick, then `c` | Create a window in the current session |
+| Backtick, then `1`/`2`/`3` | Select a window by number |
 | Backtick, then an arrow key | Move between panes |
 | Backtick, then `%` | Split left/right |
 | Backtick, then `"` | Split top/bottom |
@@ -395,6 +407,12 @@ Inside tmux, create another session using **backtick, then `:`**, followed by
 | Backtick, then Esc | Type a literal backtick |
 | Backtick, then `r` | Reload tmux configuration |
 | `q` in copy mode | Stop browsing history and resume input |
+
+Double backtick follows the last selected window: after using window 3, it
+toggles between window 3 and the preceding window, rather than a fixed 1/2 pair.
+Ctrl+/ reopening still selects window 1. If another window was active before
+hiding the terminal, double backtick returns to it afterward. No window or
+session is restarted.
 
 Ctrl+A remains a secondary prefix; with nested tmux, it may need to be sent twice.
 Outer tmux retains Ctrl+B/Ctrl+A.

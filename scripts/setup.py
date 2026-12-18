@@ -408,6 +408,9 @@ def main():
         print('  hash -r')
         print('  nvim')
         print('Close existing Neovim instances first, or open a new Bash shell.')
+        print('If the LazyVim tmux server is already running, reload its configuration:')
+        print('  tmux -L lazyvim source-file ' + shlex.quote(str(installer.config / 'tmux/lazyvim.conf')))
+        print('Rerunning setup updates files; an existing tmux server keeps its bindings until reloaded.')
     return 0
 
 

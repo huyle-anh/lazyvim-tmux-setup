@@ -67,6 +67,14 @@ assert(vim.wait(2000, function() return window() == '1' end),
   .. '\nerrors: ' .. vim.v.errmsg)
 assert(tmux('display-message', '-p', '-t', 'unrelated', '#{window_index}') == '2',
   'Reopening changed an unrelated session')
+vim.api.nvim_chan_send(channel, '``')
+assert(vim.wait(2000, function() return window() == '2' end),
+  'Double backtick did not return to the last window after reopening')
+vim.api.nvim_chan_send(channel, '``')
+assert(vim.wait(2000, function() return window() == '1' end),
+  'Double backtick did not toggle back to window 1')
+assert(tmux('display-message', '-p', '-t', 'unrelated', '#{window_index}') == '2',
+  'Double backtick changed an unrelated session')
 tmux('kill-session', '-t', 'unrelated')
 assert_full(terminal)
 assert_job()

@@ -44,8 +44,12 @@ Editor isolation regression coverage:
   requires Vim, tmux, Neovim and a Snacks checkout; `SNACKS_TEST_DIR` can override
   the default checkout path under the current user's Neovim data directory.
 
-Prefix integration checks include double-backtick session switching, the Tab
-alternative, and prefix + Esc sending a literal backtick to the shell.
+Prefix integration checks include double-backtick window switching across three
+windows, session isolation, Tab session switching and prefix + Esc sending a
+literal backtick to the shell. Double backtick also returns to the preceding
+window after Ctrl+/ reopens window 1. An update regression keeps a server alive
+with the legacy session binding, reruns setup, then reloads via prefix + r and
+verifies window switching and unchanged pane PIDs.
 
 F6 fullscreen checks use real Neovim windows and tmux: resize/restore, resizing
 the editor while fullscreen, Ctrl+/ hide/show retention, unchanged terminal
