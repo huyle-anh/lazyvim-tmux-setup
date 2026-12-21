@@ -66,6 +66,9 @@ Restart any existing Neovim process to load updated configuration.
 Docker is only used by CI to test a clean Ubuntu image; users do not need it.
 Project SDKs, cross-compilers and RTOS workspaces are separate from this editor setup.
 
+Snacks is pinned to v2.32.0 in the plugin spec and lockfile to keep `gai`/`gao`
+call hierarchy working. Update both pins together after checking a newer release.
+
 ## One-time manual setup
 
 ### Nerd Font: on the computer displaying the terminal

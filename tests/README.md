@@ -44,6 +44,8 @@ responses after closing or changing search. Each action requests one page.
 The same isolated integration also checks Diffview+: no startup load, existing
 Snacks keymaps, mini.icons, real Git working-tree and merge-base diffs, file
 history with spaces in its path, and preserving source buffers and local edits.
+It also checks Snacks incoming/outgoing calls with delayed and empty LSP
+responses, ensuring both request stages complete without leaving a pending finder.
 
 Devicetree navigation checks use real Neovim/ripgrep and temporary source and
 generated files. They cover nested/multiline macros, arbitrary/ignored build
