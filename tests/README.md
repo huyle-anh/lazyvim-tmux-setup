@@ -143,6 +143,9 @@ Those unit tests use mocked X11/tmux commands.
 `RUN_TMUX_TESTS=1` also sends real mouse press/drag/release events through a
 tmux PTY in vi and emacs copy modes. `RUN_NVIM_TESTS=1` verifies mouse release
 in a real Neovim TUI, both directly in a terminal and through nested tmux.
+Editor checks also cover code, Markdown and text files, Unicode and multiline
+selections. Plain clicks and keyboard yanks must not invoke the mouse-copy
+helper, and copying must preserve file contents and leave the editor in Normal mode.
 These mouse tests capture the selection with a fake xclip executable and verify
 that input resumes; they do not change the working clipboard. They do not
 verify the local Windows/X11 server clipboard integration or Ctrl+V.

@@ -457,6 +457,13 @@ tail -n 60 "${XDG_STATE_HOME:-$HOME/.local/state}/lazyvim-tmux-setup/last-plugin
 
 Keys separated by "then" are pressed sequentially. The LazyVim leader is Space.
 
+In editor buffers, drag with the left mouse button and release to copy the
+selection automatically. This applies to code, Markdown, text and other files,
+including selections across lines. Copying leaves the editor in Normal mode
+without changing the file. A plain click only moves the cursor. It uses the
+same clipboard helper as terminal selections; copying to the local computer
+over SSH requires the X11 forwarding described above.
+
 ### LazyVim terminal
 
 | Keys | Action |

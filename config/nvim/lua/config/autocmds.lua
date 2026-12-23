@@ -66,20 +66,30 @@ vim.api.nvim_create_autocmd({ "BufWinEnter", "WinEnter" }, {
 
 set_diff_highlights()
 
--- Copy terminal selections to the SSH client clipboard.
+-- Copy mouse selections to the SSH client clipboard.
 local clipboard_group = vim.api.nvim_create_augroup("TerminalMouseClipboard", { clear = true })
+local mouse_copy_buf
 
-vim.keymap.set("x", "<LeftRelease>", function()
-  if vim.bo.buftype == "terminal" then
-    return "<LeftRelease>y<Cmd>startinsert<CR>"
-  end
-  return "<LeftRelease>"
-end, { expr = true, desc = "Copy terminal mouse selection" })
+for _, key in ipairs({ "<LeftRelease>", "<2-LeftRelease>", "<3-LeftRelease>", "<4-LeftRelease>" }) do
+  local release = key
+  vim.keymap.set("x", release, function()
+    if vim.bo.buftype == "terminal" then
+      return release .. "y<Cmd>startinsert<CR>"
+    end
+    if vim.bo.buftype == "" then
+      mouse_copy_buf = vim.api.nvim_get_current_buf()
+      return release .. "y"
+    end
+    return release
+  end, { expr = true, desc = "Copy mouse selection" })
+end
 
 vim.api.nvim_create_autocmd("TextYankPost", {
   group = clipboard_group,
   callback = function()
-    if vim.bo.buftype ~= "terminal" or vim.v.event.operator ~= "y" then
+    local mouse_copy = mouse_copy_buf == vim.api.nvim_get_current_buf()
+    mouse_copy_buf = nil
+    if vim.v.event.operator ~= "y" or (vim.bo.buftype ~= "terminal" and not mouse_copy) then
       return
     end
     local text = table.concat(vim.v.event.regcontents, "\n")
@@ -99,7 +109,7 @@ vim.api.nvim_create_autocmd("TextYankPost", {
       on_exit = function(_, code)
         if code ~= 0 then
           vim.schedule(function()
-            vim.notify("Terminal copy failed: " .. table.concat(errors, "\n"), vim.log.levels.ERROR)
+            vim.notify("Clipboard copy failed: " .. table.concat(errors, "\n"), vim.log.levels.ERROR)
           end)
         end
       end,

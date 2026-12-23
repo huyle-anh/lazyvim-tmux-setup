@@ -19,6 +19,11 @@ REPO = Path(__file__).resolve().parents[1]
 @unittest.skipUnless(os.environ.get('RUN_NVIM_TESTS') == '1' and shutil.which('nvim'),
                      'Set RUN_NVIM_TESTS=1; Neovim is required')
 class TerminalClipboardTests(unittest.TestCase):
+    def test_mouse_release_copies_editor_files(self):
+        for case in ('code', 'markdown', 'text', 'unicode', 'multiline', 'double_click'):
+            with self.subTest(case=case):
+                self.run_case(False, case)
+
     def test_mouse_release_copies_terminal_selection(self):
         self.run_case(False)
 
@@ -26,7 +31,7 @@ class TerminalClipboardTests(unittest.TestCase):
     def test_mouse_release_inside_neovim_and_tmux(self):
         self.run_case(True)
 
-    def run_case(self, inner):
+    def run_case(self, inner, editor_case=None):
         with tempfile.TemporaryDirectory(prefix='terminal-clipboard-') as directory:
             root = Path(directory)
             home = root / 'home'
@@ -49,6 +54,8 @@ class TerminalClipboardTests(unittest.TestCase):
                        COPY_TEST_OUTPUT=str(root / 'clipboard'), COPY_TEST_RESULT=str(root / 'result'),
                        NVIM_NOTTYFAST='1', TERM='xterm-256color', DISPLAY='clipboard-test:0',
                        PATH=str(binary) + os.pathsep + env.get('PATH', ''))
+            if editor_case:
+                env['CLIPBOARD_EDITOR_CASE'] = editor_case
             helper = home / '.local/bin/lazyvim-copy-clipboard'
             helper.parent.mkdir(parents=True)
             shutil.copy2(REPO / 'bin/lazyvim-copy-clipboard', helper)
@@ -58,7 +65,8 @@ class TerminalClipboardTests(unittest.TestCase):
             child, master = pty.fork()
             if child == 0:
                 os.execvpe('nvim', ['nvim', '-u', 'NONE', '-i', 'NONE', '-n', '-c',
-                                   'luafile ' + str(REPO / 'tests/terminal-clipboard.lua')], env)
+                                   'luafile ' + str(REPO / 'tests' / (
+                                       'editor-clipboard.lua' if editor_case else 'terminal-clipboard.lua'))], env)
             output = bytearray()
             deadline = time.monotonic() + 10
             try:
