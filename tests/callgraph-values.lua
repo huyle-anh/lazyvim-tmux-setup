@@ -75,7 +75,7 @@ local ok, message = xpcall(function()
     "Macro value/definition was omitted"
   )
   assert(
-    details:find("Expands to", 1, true) and not details:find("CALLED BY", 1, true),
+    details:find("Expands to", 1, true) and not details:find("INCOMING", 1, true),
     "Macro was rendered as call hierarchy"
   )
   assert(vim.wo.wrap, "Long symbol values were not readable in the pane")
@@ -105,7 +105,7 @@ local ok, message = xpcall(function()
   assert(details:find("7", 1, true) and details:find("READY", 1, true), "Enumerator value was omitted")
   details = open(10, "FOO_ALIAS", true)
   assert(
-    details:find("#define FOO_ALIAS foo", 1, true) and not details:find("CALLED BY", 1, true),
+    details:find("#define FOO_ALIAS foo", 1, true) and not details:find("INCOMING", 1, true),
     "A macro expanding to a function incorrectly opened the function graph"
   )
   details = open(10, "BIT_MASK", true)
@@ -115,7 +115,7 @@ local ok, message = xpcall(function()
   details = open(12, "foo", true)
   assert(details:find("#define foo(n) foo(n)", 1, true), "A same-named macro wrapper opened the function graph")
   details = open(8, "foo", false)
-  assert(details:find("CALLED BY", 1, true) and not vim.wo.wrap, "Returning to a function did not restore the tree")
+  assert(details:find("INCOMING", 1, true) and not vim.wo.wrap, "Returning to a function did not restore the tree")
   client:stop(true)
   print("PASS: real clangd macro, constant and variable values share the call tree pane")
 end, debug.traceback)

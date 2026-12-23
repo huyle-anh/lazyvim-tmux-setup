@@ -329,7 +329,10 @@ local ok, message = xpcall(function()
         reply()
       end
       idle(100)
-      assert(#vim.api.nvim_list_wins() == 1 and viewer.current == nil, "Follow reopened a closed tree")
+      assert(
+        #vim.api.nvim_list_wins() == 1 and initial.closed and require("callgraph-tree").get() == nil,
+        "Follow reopened a closed tree"
+      )
     elseif case == "outside" then
       move(4)
       idle()

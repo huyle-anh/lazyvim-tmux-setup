@@ -54,6 +54,7 @@ local ok, message = xpcall(function()
     )
     assert(response and not response.err, "clangd did not parse " .. path)
   end
+  local expected_sites, expected_out = {}, nil
   local viewer = require("callgraph-view")
   if vim.env.CALLGRAPH_SNACKS == "1" then
     for _, key in ipairs(LazyVim.opts("nvim-lspconfig").servers["*"].keys) do
@@ -77,6 +78,9 @@ local ok, message = xpcall(function()
       end, 10),
       "gai lost same-file or repeated macro call sites"
     )
+    for _, result in ipairs(picker:items()) do
+      expected_sites[result.file .. ":" .. result.pos[1] .. ":" .. result.pos[2]] = true
+    end
     local chosen
     for index, result in ipairs(picker:items()) do
       if result.name == "render" then
@@ -109,6 +113,7 @@ local ok, message = xpcall(function()
     )
     vim.api.nvim_set_current_win(source_win)
     vim.api.nvim_win_set_buf(source_win, source)
+    expected_out = { mem, 1, 4 }
     print("PASS: LazyVim gai/gao navigate to real macro call sites and callee definitions")
   end
   vim.api.nvim_win_set_cursor(0, { 2, 6 })
@@ -131,6 +136,43 @@ local ok, message = xpcall(function()
   end
   local function press(key)
     vim.fn.maparg(key, "n", false, true).callback()
+  end
+  local tree_buf = vim.api.nvim_get_current_buf()
+  local function position()
+    local pos = vim.api.nvim_win_get_cursor(source_win)
+    return { vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(source_win)), pos[1], pos[2] }
+  end
+  local seen, count = {}, 0
+  for row, line in ipairs(vim.api.nvim_buf_get_lines(tree_buf, 0, -1, false)) do
+    local outgoing = line:find("leaf", 1, true)
+    if outgoing or line:find("render", 1, true) or line:find("wrapper", 1, true) then
+      vim.api.nvim_win_set_cursor(tree_win, { row, 0 })
+      vim.api.nvim_exec_autocmds("CursorMoved", { buffer = tree_buf })
+      vim.wait(150, function()
+        return false
+      end, 10)
+      local preview = position()
+      press("<CR>")
+      assert(
+        vim.api.nvim_get_current_win() == source_win and vim.deep_equal(preview, position()),
+        "Enter diverged from preview"
+      )
+      if outgoing then
+        assert(vim.deep_equal(preview, expected_out or { mem, 1, 4 }), "Outgoing target differs from gao")
+      else
+        local key = table.concat(preview, ":")
+        assert(not seen[key] and (not expected_out or expected_sites[key]), "Incoming target differs from gai: " .. key)
+        seen[key], count = true, count + 1
+      end
+      vim.api.nvim_set_current_win(tree_win)
+    end
+  end
+  assert(
+    count == 3 and model.node_count == 4,
+    "Repeated incoming sites must have distinct rows without expanding branches"
+  )
+  for key in pairs(expected_sites) do
+    assert(seen[key], "Missing gai target " .. key)
   end
   select("render")
   vim.api.nvim_exec_autocmds("CursorMoved", { buffer = vim.api.nvim_get_current_buf() })

@@ -72,7 +72,7 @@ call hierarchy working. Update both pins together after checking a newer release
 ### Native ASCII call tree
 
 Place the cursor on a function name and press **Space c g**. The tree shows the
-current function, **CALLED BY** (incoming callers), and **CALLS** (outgoing callees)
+current function, **INCOMING** (call sites), and **OUTGOING** (callee definitions)
 in the same pane. It uses Neovim's LSP directly, including clangd for C/C++,
 and works through Windows Terminal, WSL, SSH, tmux and nested Neovim terminals.
 No image protocol or additional graph plugin is required.
@@ -112,28 +112,34 @@ function or while the LSP is unavailable, the previous tree stays visible withou
 interrupting editing. **r** still refreshes its
 snapshot when clangd indexing has caught up.
 
-Moving between symbol rows updates the existing code pane while focus stays in
-the tree. Incoming rows show the first call/reference site in the caller;
-outgoing rows show the callee definition. If the LSP returns no site, preview
-falls back to the symbol location. Use **gs** to choose another site when there
-are several. Rapid movement skips intermediate previews, and moving through
-existing rows does not fetch additional hierarchy levels. Preview stops when
-you leave or close the tree and does not recreate a deliberately closed code pane.
+Moving between rows previews and highlights the target in the code pane.
+**Enter** opens that same location without fetching another level.
 
-Only the first level loads initially. **Enter** expands/collapses functions with
-child calls, and opens source for leaf functions. For an unloaded function it
-fetches its calls first; an empty result opens source automatically while that
-function is still selected. **l** expands without opening source; **h** collapses
-a branch or moves to its parent. Expanding
-a cached branch and resizing the pane do not repeat LSP requests. **Tab** and
-**Shift-Tab** move between functions and section headers. **gd** always opens source in
-the code pane; **Ctrl-w p** returns to the same tree with its cursor and expanded
-branches preserved. A closed code pane is recreated when needed. **K** shows the
-full symbol name, source path, call/reference sites and request details;
-**q** closes the tree. **gs** opens the actual call/reference site for the selected
-relation, with a choice when there are several sites. Incoming sites are in the
-caller; outgoing sites are in the parent function. This helps follow macro aliases
-whose source spelling differs from the function name.
+| Action | Keys |
+|---|---|
+| Open an incoming call site or outgoing definition | Enter |
+| Expand a branch or follow a shared reference | l or Right |
+| Collapse a branch or move to its parent | h or Left |
+| Toggle a section | Enter on its header |
+| Jump to the selected function definition | gd |
+| Choose a call site for the selected relation | gs |
+| Show full paths, sites and request details | K |
+| Move between actionable rows | Tab or Shift-Tab |
+| Return from the code pane | Ctrl-w p |
+| Close and undo an unconfirmed preview | q |
+
+Incoming calls have one row per distinct site, including calls on the same
+line at different columns. An ordinal such as (2/2) distinguishes repeated
+sites. The arrow ↖ links to the first row for the same caller for expansion.
+When no site is available the tree falls back to the symbol location.
+Outgoing rows open the target symbol. Use **gs** there to see the call in
+the parent function. Only the first level loads initially. Expanding a cached
+branch or resizing the pane makes no new hierarchy requests.
+
+Preview skips intermediate rows during rapid movement and never recreates
+a closed code pane. Explicit navigation can reopen it. **q** restores the
+original view only while the preview still owns the code position. Once
+you open a result with Enter, gd or gs, that navigation is kept.
 
 `[+]` means not loaded, `[loading]` means pending, `[no results]` means the LSP
 returned no results in this snapshot,
@@ -143,7 +149,8 @@ function already shown in that section. **l** follows these references within
 the tree; Enter opens their source. Enter on a section header expands/collapses it.
 Source locations use a dim secondary column when space allows, matching the
 automatic preview target: `call file:line` for an incoming call/reference site,
-or `def file:line` for a definition or missing-site fallback. Long names fit
+or `def file:line` for a definition or missing-site fallback. Narrow panes
+keep the line number and shorten the symbol name. Long names fit
 the pane without horizontal scrolling.
 Non-function symbols carry labels such as `[variable]`: for example, Zephyr's
 `SYS_INIT` creates an initializer containing a function pointer. These references

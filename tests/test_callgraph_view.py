@@ -143,6 +143,7 @@ class CallGraphViewTests(unittest.TestCase):
 
     def test_cursor_previews_incoming_sites_without_leaving_tree(self):
         self.run_accuracy_case('preview_incoming')
+        self.run_accuracy_case('preview_return')
 
     def test_rapid_movement_only_previews_the_latest_row(self):
         self.run_accuracy_case('preview_latest')

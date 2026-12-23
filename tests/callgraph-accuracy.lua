@@ -121,7 +121,7 @@ local ok, message = xpcall(function()
     if case == "reuse_pending" then
       select("caller")
       hold = true
-      press("<CR>")
+      press("l")
       hold = false
     elseif case == "reuse_other_source" then
       vim.api.nvim_set_current_win(source_win)
@@ -218,6 +218,17 @@ local ok, message = xpcall(function()
         return vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(source_win)) == extra_path
       end, "An incoming row without sites did not fall back to its symbol")
       assert(annotation():find("def extra.c:1", 1, true), "Missing-site fallback annotation was not a definition")
+    elseif case == "preview_return" then
+      wait(function()
+        return vim.api.nvim_win_get_cursor(source_win)[1] == 2
+      end, "Missing preview")
+      assert(#vim.fn.getmatches(source_win) > 0, "Missing preview highlight")
+      press("q")
+      assert(
+        vim.api.nvim_get_current_buf() == source and vim.api.nvim_win_get_cursor(source_win)[1] == 1,
+        "Preview lost origin"
+      )
+      assert(#vim.fn.getmatches(source_win) == 0, "Closing left a highlight")
     elseif case == "preview_latest" then
       move("callee")
       wait(function()
@@ -280,6 +291,8 @@ local ok, message = xpcall(function()
         #vim.api.nvim_list_wins() == 1 and vim.api.nvim_get_current_win() == tree_win,
         "Automatic preview recreated a code pane that was deliberately closed"
       )
+      press("q")
+      assert(vim.api.nvim_get_current_buf() == source and model.closed, "q failed with only the tree window")
     end
     assert(#requests == count, "Moving through the tree issued extra hierarchy requests")
   elseif case:find("discovery", 1, true) then
@@ -414,7 +427,7 @@ local ok, message = xpcall(function()
   elseif case == "symbol_kind" then
     local text = table.concat(lines(), "\n")
     assert(text:find("registration [variable]", 1, true), "An initializer variable was displayed as a function")
-    assert(text:find("symbols", 1, true), "Variable nodes were counted as functions")
+    assert(text:find("INCOMING (4)", 1, true), "Incoming count does not include each site and fallback")
   else
     error("Unknown accuracy case: " .. tostring(case))
   end

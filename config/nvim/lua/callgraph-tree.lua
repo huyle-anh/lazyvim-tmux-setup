@@ -24,18 +24,14 @@ local function kind(item)
   end
 end
 
-local function label(item)
-  return (item.name or "anonymous"):gsub("%c", " ") .. (kind(item) and " [" .. kind(item) .. "]" or "")
-end
-
 local function location_text(location)
   local pos = location.range.start
   return vim.uri_to_fname(location.uri) .. ":" .. (pos.line + 1) .. ":" .. (pos.character + 1)
 end
 
 local function preview_location(entry)
-  if entry.branch and entry.branch.direction == "incoming" and entry.sites and entry.sites[1] then
-    return entry.sites[1], "call"
+  if entry.site then
+    return entry.site, "call"
   end
   local item = entry.node.item
   return { uri = item.uri, range = item.selectionRange }, item.location_kind or "def"
@@ -61,6 +57,16 @@ local function clip(text, width, tail)
   return tail and "…" .. part or part .. "…"
 end
 
+local function label(item, room)
+  local name = (item.name or "anonymous"):gsub("%c", " ")
+  local detail = kind(item)
+  local tag = detail and " [" .. detail .. "]" or ""
+  if room then
+    name = clip(name, room - vim.fn.strdisplaywidth(tag))
+  end
+  return name .. tag
+end
+
 local function suffix(branch)
   if branch.limited then
     return " [limit]"
@@ -80,7 +86,7 @@ local function suffix(branch)
   if #branch.children == 0 then
     return " [no results]"
   end
-  return not branch.expanded and (" [+%d]"):format(#branch.children) or ""
+  return not branch.expanded and " [+]" or ""
 end
 
 function M.open(model, options)
@@ -141,7 +147,7 @@ function M.open(model, options)
     vim.wo[win][option] = value
   end
   local rows, first, last_width = {}, {}, nil
-  local pending_enter, go_to_source, schedule_preview
+  local go_to_source, schedule_preview
   local preview_timer, preview_key
   local function cancel_preview()
     if preview_timer and not preview_timer:is_closing() then
@@ -151,15 +157,56 @@ function M.open(model, options)
     preview_timer = nil
   end
 
+  local origin, highlight
+  local function clear_preview(restore)
+    cancel_preview()
+    if highlight then
+      pcall(vim.fn.matchdelete, highlight, source_win)
+      highlight = nil
+    end
+    if
+      restore
+      and origin
+      and vim.api.nvim_win_is_valid(source_win)
+      and vim.api.nvim_win_get_buf(source_win) == origin.preview_buf
+      and vim.deep_equal(vim.api.nvim_win_get_cursor(source_win), origin.preview_pos)
+      and vim.api.nvim_buf_is_loaded(origin.buf)
+      and vim.api.nvim_buf_get_changedtick(origin.buf) == origin.tick
+    then
+      vim.api.nvim_win_set_buf(source_win, origin.buf)
+      vim.api.nvim_win_call(source_win, function()
+        vim.fn.winrestview(origin.view)
+      end)
+    end
+    origin, preview_key = nil, nil
+  end
+
   local function summary()
     local mode = view.follow and view.follow.enabled and "Follow ON" or "Pinned"
-    return mode
-      .. " · "
-      .. (
-        model.status
-        or (model.info and "Static information · r refresh")
-        or ("%d symbols · %d relations · r refresh"):format(model.node_count, model.edge_count)
-      )
+    local item = model.root.item
+    local file = vim.fn.fnamemodify(vim.uri_to_fname(item.uri), ":t")
+    return mode .. " · " .. (model.status or file .. ":" .. (item.selectionRange.start.line + 1))
+  end
+
+  local function line_label(entry)
+    local target = preview_location(entry)
+    local line = ":" .. (target.range.start.line + 1)
+    if entry.site and #entry.sites > 1 then
+      line = line .. (" (%d/%d)"):format(entry.index, #entry.sites)
+    end
+    return line
+  end
+
+  local function children(branch)
+    local entries = {}
+    for _, child in ipairs(branch.children) do
+      local sites = branch.callsites[child.key]
+      local incoming = branch.direction == "incoming"
+      for i = 1, incoming and math.max(1, #sites) or 1 do
+        entries[#entries + 1] = { branch = child, sites = sites, site = incoming and sites[i] or nil, index = i }
+      end
+    end
+    return entries
   end
 
   local function render(reason)
@@ -181,24 +228,20 @@ function M.open(model, options)
         if entry.branch then
           first[entry.branch.key] = first[entry.branch.key] or row
         end
-        if entry.node then
+        if entry.node and entry.branch then
           local target, target_kind = preview_location(entry)
-          local location = target_kind
-            .. " "
-            .. vim.fn.fnamemodify(vim.uri_to_fname(target.uri), ":t")
-            .. ":"
-            .. (target.range.start.line + 1)
+          local short = line_label(entry)
+          local location = target_kind .. " " .. vim.fn.fnamemodify(vim.uri_to_fname(target.uri), ":t") .. short
           local available = width - vim.fn.strdisplaywidth(lines[row]) - 2
-          if available >= 10 then
-            annotations[#annotations + 1] = { row = row, text = clip(location, math.min(available, 36), true) }
-          end
+          local annotation = available >= vim.fn.strdisplaywidth(location) and location or short
+          annotations[#annotations + 1] = { row = row, text = annotation }
         end
       end
       return row
     end
     add((model.info and "Symbol: " or "Current: ") .. label(model.root.item), { node = model.root, path = "root" })
     add(summary())
-    add(model.info and "gd source · r refresh · f Follow" or "LSP snapshot · f Follow · gd source · gs sites")
+    add(model.info and "gd source · r refresh · f Follow" or "Enter open · h/l fold · q back · f follow")
     if model.info then
       add("")
       add("Static values/initializers; not live runtime values.", nil, true)
@@ -219,58 +262,47 @@ function M.open(model, options)
     end
     for _, section in ipairs(model.sections) do
       add("")
-      local title = section.direction == "incoming" and "CALLED BY (incoming)" or "CALLS (outgoing)"
+      local entries = children(section)
+      local title = section.direction == "incoming" and "INCOMING" or "OUTGOING"
+      if section.state == "loaded" then
+        title = title .. " (" .. #entries .. ")"
+      end
       local header = add(title .. suffix(section), { branch = section, path = section.direction })
       first[section.key] = 1
       local seen = { [model.root.key] = true }
       local ancestors = { [model.root.key] = true }
-      local function visit(branch, prefix, connector, parent, path, sites)
-        local node = branch.node
-        local reference = ancestors[node.key] and "cycle" or seen[node.key] and "shared" or nil
-        local tag = reference and " [" .. reference .. "]" or suffix(branch)
-        local indent = prefix .. connector
-        local room = width - vim.fn.strdisplaywidth(indent .. tag)
-        local name = clip(label(node.item), room)
-        local row = add(indent .. name .. tag, {
-          node = node,
-          branch = branch,
-          reference = reference,
-          parent = parent,
-          path = path,
-          sites = sites,
-        })
-        if reference then
-          return
+      local function visit(items, prefix, parent, parent_path)
+        for i, entry in ipairs(items) do
+          local branch = entry.branch
+          local node = branch.node
+          local reference = ancestors[node.key] and "cycle" or seen[node.key] and "shared" or nil
+          local tag = reference and " [" .. reference .. "]" or suffix(branch)
+          if entry.index > 1 and reference == "shared" then
+            tag = " ↖"
+          end
+          local last = i == #items
+          local indent = prefix .. (last and "└─ " or "├─ ")
+          entry.node, entry.parent, entry.reference = node, parent, reference
+          entry.path = parent_path .. "/" .. node.id .. "." .. entry.index
+          local reserve = 2 + #line_label(entry)
+          local room = width - reserve - vim.fn.strdisplaywidth(indent .. tag)
+          if room < vim.fn.strdisplaywidth(label(node.item)) and tag == " [+]" and kind(node.item) then
+            room = room + #tag
+            tag = ""
+          end
+          local row = add(indent .. label(node.item, room) .. tag, entry)
+          if not reference then
+            seen[node.key] = true
+            if branch.expanded then
+              ancestors[node.key] = true
+              visit(children(branch), prefix .. (last and "   " or "│  "), row, entry.path)
+              ancestors[node.key] = nil
+            end
+          end
         end
-        seen[node.key] = true
-        if not branch.expanded then
-          return
-        end
-        ancestors[node.key] = true
-        local child_prefix = prefix .. (connector == "└─ " and "   " or "│  ")
-        for i, child in ipairs(branch.children) do
-          visit(
-            child,
-            child_prefix,
-            i == #branch.children and "└─ " or "├─ ",
-            row,
-            path .. "/" .. child.node.id,
-            branch.callsites[child.key]
-          )
-        end
-        ancestors[node.key] = nil
       end
       if section.expanded then
-        for i, child in ipairs(section.children) do
-          visit(
-            child,
-            "",
-            i == #section.children and "└─ " or "├─ ",
-            header,
-            section.direction .. "/" .. child.node.id,
-            section.callsites[child.key]
-          )
-        end
+        visit(entries, "", header, section.direction)
       end
     end
     vim.bo[buf].modifiable = true
@@ -298,22 +330,6 @@ function M.open(model, options)
       previous = previous:match("^(.*)/[^/]+$")
     end
     vim.api.nvim_win_set_cursor(win, { paths[previous] or 1, 0 })
-    if pending_enter and pending_enter.branch.state ~= "loading" then
-      local intent = pending_enter
-      pending_enter = nil
-      local selected = rows[vim.api.nvim_win_get_cursor(win)[1]]
-      local branch = intent.branch
-      if
-        branch.state == "loaded"
-        and #branch.children == 0
-        and not branch.limited
-        and vim.api.nvim_get_current_win() == win
-        and selected
-        and selected.path == intent.path
-      then
-        go_to_source()
-      end
-    end
     if reason == "cancel" then
       cancel_preview()
       local entry = rows[vim.api.nvim_win_get_cursor(win)[1]]
@@ -362,6 +378,22 @@ function M.open(model, options)
         if not line then
           return
         end
+        if highlight then
+          pcall(vim.fn.matchdelete, highlight, source_win)
+        end
+        if
+          not origin
+          or origin.preview_buf ~= vim.api.nvim_win_get_buf(source_win)
+          or not vim.deep_equal(origin.preview_pos, vim.api.nvim_win_get_cursor(source_win))
+        then
+          origin = {
+            buf = vim.api.nvim_win_get_buf(source_win),
+            view = vim.api.nvim_win_call(source_win, function()
+              return vim.fn.winsaveview()
+            end),
+          }
+        end
+        origin.tick = origin.tick or vim.api.nvim_buf_get_changedtick(origin.buf)
         vim.api.nvim_win_set_buf(source_win, target)
         vim.api.nvim_win_set_cursor(
           source_win,
@@ -370,11 +402,14 @@ function M.open(model, options)
         vim.api.nvim_win_call(source_win, function()
           vim.cmd("normal! zvzz")
         end)
+        origin.preview_buf, origin.preview_pos = target, vim.api.nvim_win_get_cursor(source_win)
+        highlight = vim.fn.matchaddpos("Visual", { pos.line + 1 }, 10, -1, { window = source_win })
         shown = true
       end)
       view.previewing = false
       return shown
     end
+    clear_preview(false)
     if not source_window(source_win) then
       source_win = nil
       for _, candidate in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
@@ -397,7 +432,6 @@ function M.open(model, options)
   end
   go_to_source = function()
     cancel_preview()
-    pending_enter = nil
     local entry = selected() or (model.info and { node = model.root })
     if entry and entry.node then
       if model.info and #model.info.locations > 1 then
@@ -483,37 +517,20 @@ function M.open(model, options)
     end
   end
   local function map(key, callback, description)
-    if type(callback) == "function" then
-      local action = callback
-      callback = function()
-        if key ~= "<CR>" then
-          pending_enter = nil
-        end
-        action()
-      end
-    end
     vim.keymap.set("n", key, callback, { buffer = buf, desc = description })
   end
   map("<CR>", function()
-    pending_enter = nil
     local entry = selected()
-    if not entry then
-      return
-    end
-    local branch = entry.branch
-    if not entry.node then
-      toggle()
-    elseif not branch or entry.reference or branch.state == "unsupported" then
+    if model.info then
       go_to_source()
-    elseif branch.state == "unloaded" or branch.state == "loading" or branch.state == "error" then
-      pending_enter = { branch = branch, path = entry.path }
-      model:load(branch)
-    elseif #branch.children == 0 then
-      go_to_source()
-    else
+    elseif entry and entry.node then
+      cancel_preview()
+      local target = preview_location(entry)
+      open_location(target)
+    elseif entry then
       toggle()
     end
-  end, "Expand calls or open leaf source")
+  end, "Open preview or toggle section")
   map("gd", go_to_source, "Go to function")
   map("r", function()
     if view.follow then
@@ -581,7 +598,7 @@ function M.open(model, options)
     end
     vim.lsp.util.open_floating_preview(lines, "plaintext", { border = "rounded", max_width = 80 })
   end, "Show full function, source and request details")
-  map("h", function()
+  local function collapse()
     local entry = selected()
     if not entry then
       return
@@ -592,8 +609,9 @@ function M.open(model, options)
     elseif entry.parent then
       vim.api.nvim_win_set_cursor(win, { entry.parent, 0 })
     end
-  end, "Collapse calls or go to parent")
-  map("l", function()
+  end
+  map("h", collapse, "Collapse calls or go to parent")
+  local function expand()
     local entry, row = selected()
     if not entry or not entry.branch then
       return
@@ -605,7 +623,8 @@ function M.open(model, options)
     elseif rows[row + 1] and rows[row + 1].parent == row then
       vim.api.nvim_win_set_cursor(win, { row + 1, 0 })
     end
-  end, "Load/expand calls or go to child")
+  end
+  map("l", expand, "Load/expand calls or go to child")
   for key, offset in pairs({ ["<Tab>"] = 1, ["<S-Tab>"] = -1 }) do
     map(key, function()
       local row = vim.api.nvim_win_get_cursor(win)[1]
@@ -616,8 +635,33 @@ function M.open(model, options)
       vim.api.nvim_win_set_cursor(win, { row, 0 })
     end, "Move between functions and call sections")
   end
-  map("q", "<cmd>close<cr>", "Close call graph")
+  map("<Left>", collapse, "Collapse calls")
+  map("<Right>", expand, "Expand calls")
+  map("q", function()
+    clear_preview(true)
+    if vim.fn.winnr("$") == 1 then
+      local target = vim.api.nvim_buf_is_valid(model.buf) and model.buf or vim.api.nvim_create_buf(true, false)
+      vim.api.nvim_win_set_buf(win, target)
+      for option, value in pairs(source_options) do
+        vim.wo[win][option] = value
+      end
+    else
+      vim.api.nvim_win_close(win, true)
+    end
+  end, "Close and return from preview")
   local group = vim.api.nvim_create_augroup("callgraph.tree." .. buf, { clear = true })
+  vim.api.nvim_create_autocmd("WinLeave", {
+    group = group,
+    buffer = buf,
+    callback = function()
+      cancel_preview()
+      preview_key = nil
+      if highlight then
+        pcall(vim.fn.matchdelete, highlight, source_win)
+        highlight = nil
+      end
+    end,
+  })
   vim.api.nvim_create_autocmd("CursorMoved", { group = group, buffer = buf, callback = schedule_preview })
   vim.api.nvim_create_autocmd({ "WinResized", "VimResized" }, {
     group = group,
@@ -632,7 +676,7 @@ function M.open(model, options)
     buffer = buf,
     once = true,
     callback = function()
-      cancel_preview()
+      clear_preview(false)
       if view.pending then
         view.pending:close()
       end
@@ -645,11 +689,10 @@ function M.open(model, options)
     end,
   })
   function view:replace(replacement)
-    cancel_preview()
     if self.pending and self.pending ~= replacement then
       self.pending:close()
     end
-    pending_enter, preview_key = nil, nil
+    clear_preview(false)
     model.on_change = nil
     model:close()
     model, self.model = replacement, replacement

@@ -1,4 +1,5 @@
 local M = {}
+local active = {}
 local Model = {}
 Model.__index = Model
 local anchors = vim.api.nvim_create_namespace("callgraph.anchors")
@@ -142,8 +143,8 @@ function Model:close()
     vim.api.nvim_buf_del_extmark(self.buf, anchors, self.anchor)
   end
   self:complete(false)
-  if M.current == self then
-    M.current = nil
+  if active[self.tab] == self then
+    active[self.tab] = nil
   end
 end
 
@@ -252,7 +253,7 @@ function Model:load(branch)
   if self.closed or self.refreshing or branch.state == "loading" or branch.state == "loaded" then
     return
   end
-  M.current = self
+  active[self.tab] = self
   branch.expanded = true
   local method = "callHierarchy/" .. branch.direction .. "Calls"
   if not self.client:supports_method(method, self.buf) then
@@ -331,7 +332,7 @@ function Model:publish()
     require("callgraph-tree").open(self, { focus = not self.background })
   end
   self.guard = nil
-  M.current, M.last_model = self, self
+  active[self.tab], M.last_model = self, self
   for _, section in ipairs(self.sections) do
     self:load(section)
   end
@@ -460,6 +461,7 @@ function Model:present(item, err)
       not vim.api.nvim_win_is_valid(self.win)
       or vim.api.nvim_get_current_win() ~= self.win
       or vim.api.nvim_win_get_buf(self.win) ~= self.buf
+      or not vim.deep_equal(vim.api.nvim_win_get_cursor(self.win), self.source_cursor)
     )
   then
     self:close()
@@ -520,13 +522,14 @@ function Model:refresh()
 end
 
 function M.cancel()
-  if M.current then
-    if M.current.view and M.current.view.follow then
-      M.current.view.follow:cancel()
+  local current = active[vim.api.nvim_get_current_tabpage()]
+  if current then
+    if current.view and current.view.follow then
+      current.view.follow:cancel()
     end
-    M.current:cancel()
+    current:cancel()
     notify(
-      M.current.stale and "Call graph requests cancelled; press r to refresh"
+      current.stale and "Call graph requests cancelled; press r to refresh"
         or "Call graph requests cancelled; expand a branch to resume"
     )
   end
@@ -539,16 +542,18 @@ function M.run(options)
     notify("Use both, incoming or outgoing", vim.log.levels.ERROR)
     return
   end
+  local tab = vim.api.nvim_get_current_tabpage()
+  local current = active[tab]
   local tree = package.loaded["callgraph-tree"]
   local view = tree and tree.get()
   if not options.background and view and view.follow then
     view.follow:cancel()
   end
-  if M.current and not options.background then
-    if M.current.on_change then
-      M.current:cancel()
+  if current and not options.background then
+    if current.on_change then
+      current:cancel()
     else
-      M.current:close()
+      current:close()
     end
   end
   local buf, win = vim.api.nvim_get_current_buf(), vim.api.nvim_get_current_win()
@@ -597,6 +602,7 @@ function M.run(options)
     background = options.background,
     guard = options.guard,
     completion = options.on_complete,
+    tab = tab,
     inspect_only = inspect_only,
     source_name = vim.fn.expand("<cword>"),
     source_cursor = vim.api.nvim_win_get_cursor(win),
@@ -611,7 +617,7 @@ function M.run(options)
   local cursor = vim.api.nvim_win_get_cursor(win)
   model.anchor = vim.api.nvim_buf_set_extmark(buf, anchors, cursor[1] - 1, cursor[2], { right_gravity = false })
   if not options.background then
-    M.current, M.last_model = model, model
+    active[tab], M.last_model = model, model
   end
   model:prepare(options.params or vim.lsp.util.make_position_params(win, model.encoding))
   return model

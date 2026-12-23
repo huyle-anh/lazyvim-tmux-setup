@@ -83,9 +83,10 @@ versus definitions, including the missing-site fallback.
 Pending previews cannot interrupt the source pane, use stale positions, survive
 tree closure or recreate a closed code pane. A real clangd macro fixture also
 checks the incoming preview's file, line and UTF-16 column.
-Enter expands branches and opens confirmed leaf sources, including an unloaded
-leaf after its empty LSP reply. Cached leaves avoid repeat queries; delayed or
-cancelled leaf replies cannot move focus or unexpectedly open a file.
+The configured integration compares each preview and Enter destination
+against Snacks gai/gao, including two macro uses on one line. Branches load
+with l or Right. Tests cover returning from previews with q, cleanup of
+highlights, tab-local cancellation and cursor movement during preparation.
 A separate temporary C project checks lazy expansion against real Mason clangd.
 Accuracy checks reject outdated positions after edits in the original file,
 callers, newly loaded buffers and on-disk files, including edits/deletions while
