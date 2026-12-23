@@ -2,6 +2,23 @@
 -- Default keymaps that are always set: https://github.com/LazyVim/LazyVim/blob/main/lua/lazyvim/config/keymaps.lua
 -- Add any additional keymaps here
 
+-- Keep the native call tree unloaded until a command or key requests it.
+vim.api.nvim_create_user_command("CallGraphView", function(args)
+  require("callgraph-view").run({ direction = args.args ~= "" and args.args or "both" })
+end, {
+  nargs = "?",
+  complete = function()
+    return { "both", "incoming", "outgoing" }
+  end,
+})
+vim.api.nvim_create_user_command("CallGraphCancel", function()
+  local viewer = package.loaded["callgraph-view"]
+  if viewer then
+    viewer.cancel()
+  end
+end, {})
+vim.keymap.set("n", "<leader>cg", "<cmd>CallGraphView<cr>", { desc = "Call Graph (ASCII)" })
+
 -- gc incoming calls
 --vim.keymap.set("n", "gc", vim.lsp.buf.incoming_calls, {
 --	desc = "Incoming Calls",

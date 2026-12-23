@@ -52,8 +52,16 @@ class OctoTests(unittest.TestCase):
             env['PATH'] = str(binary.parent) + os.pathsep + env['PATH']
             env['LAZYVIM_SETUP_LOCK'] = str(REPO / 'config/nvim/lazy-lock.json')
             output = ''
-            for script in ('octo.lua', 'octo-errors.lua', 'diffview.lua', 'octo-pagination.lua',
-                           'call-hierarchy.lua'):
+            scripts = ['octo.lua', 'octo-errors.lua', 'diffview.lua', 'octo-pagination.lua',
+                       'call-hierarchy.lua', 'callgraph-loading.lua']
+            clangd = PLUGINS.parent / 'mason/bin/clangd'
+            if clangd.is_file():
+                fixture = root / 'callgraph macros'
+                fixture.mkdir()
+                env.update(CALLGRAPH_FIXTURE=str(fixture), CALLGRAPH_TEST_ROOT=str(REPO),
+                           CALLGRAPH_CLANGD=str(clangd), CALLGRAPH_SNACKS='1')
+                scripts.append('callgraph-macros.lua')
+            for script in scripts:
                 with self.subTest(script=script):
                     try:
                         result = subprocess.run(['nvim', '--headless', '-i', 'NONE', '-n', '-c',
@@ -72,6 +80,10 @@ class OctoTests(unittest.TestCase):
             self.assertIn('PASS: Diffview lazy loading, working-tree/branch diffs and file history', output)
             self.assertIn('PASS: Octo pagination, visible progress, GitHub search, retry and cancellation', output)
             self.assertIn('PASS: incoming/outgoing calls finish with delayed and empty LSP results', output)
+            self.assertIn('PASS: native call graph loads on demand without image plugins', output)
+            if clangd.is_file():
+                self.assertIn('PASS: LazyVim gai/gao navigate to real macro call sites and callee definitions', output)
+                self.assertIn('PASS: configured Follow resumes after command-line mode with real clangd', output)
             requests = [json.loads(line) for line in (root / 'gh-requests.jsonl').read_text().splitlines()]
             self.assertTrue(any('graphql' in args for args in requests))
             mutations = [args for args in requests if any('query=mutation' in arg for arg in args)]

@@ -47,6 +47,59 @@ history with spaces in its path, and preserving source buffers and local edits.
 It also checks Snacks incoming/outgoing calls with delayed and empty LSP
 responses, ensuring both request stages complete without leaving a pending finder.
 
+Native call tree checks use Neovim alone with a local LSP fixture. They cover
+both directions in one pane, first-level loading, fetching branches on demand,
+cached folds, cycles/shared functions, node/edge bounds, at most two concurrent
+requests, unsupported capabilities, retry, cancellation, timeout and late results.
+Navigation covers unopened source files, `Ctrl-w p` preserving branch state,
+recreating a closed code pane, narrow panes and resizing without LSP queries.
+Opening another root reuses the existing tree pane, disposes the previous model
+and ignores its late replies. Checks include another source window, duplicate
+tree windows and repeated roots with real clangd.
+Symbol inspection uses the same pane for macros, constants, enum members and
+variables. A real clangd fixture checks values and expansions at macro uses,
+function-like macros, aliases expanding to functions, string macros, static
+initializers, refresh after edits and returning to a function tree. LSP fixtures
+cover hover-only servers, Markdown/plaintext/MarkedString content, bounded text,
+missing or multiple definitions, source movement, cancellation and rejecting
+stale hover/definition replies. Initializers are explicitly identified as static.
+Follow checks cover the Pinned default and lazy module loading, 600 ms idle
+debounce, enclosing-function selection, stable background pane/buffer updates,
+same-function reuse and edited/per-buffer symbol caches. They reject preview
+feedback loops and late results after pinning, Insert mode or closure, keep
+the previous tree on background failure, and ignore unrelated buffer events.
+Synchronous symbol replies cannot leave completed requests pending. Real clangd
+also verifies Follow's editor focus/cursor and resuming after Insert mode edits.
+Real Visual/Normal and command-line/Normal transitions must resume Follow
+without cursor movement, including a reply arriving while in Visual mode.
+Temporary empty symbol results and rejected requests recover with bounded
+retries; a late LSP attachment resumes after the retry budget is exhausted.
+The configured LazyVim/Snacks integration repeats the command-line transition
+with real clangd and checks that source focus is preserved.
+Cursor previews keep focus in the tree, show incoming call sites versus outgoing
+definitions, fall back when sites are absent, and coalesce rapid movement.
+The file/line annotations match each preview target and identify call sites
+versus definitions, including the missing-site fallback.
+Pending previews cannot interrupt the source pane, use stale positions, survive
+tree closure or recreate a closed code pane. A real clangd macro fixture also
+checks the incoming preview's file, line and UTF-16 column.
+Enter expands branches and opens confirmed leaf sources, including an unloaded
+leaf after its empty LSP reply. Cached leaves avoid repeat queries; delayed or
+cancelled leaf replies cannot move focus or unexpectedly open a file.
+A separate temporary C project checks lazy expansion against real Mason clangd.
+Accuracy checks reject outdated positions after edits in the original file,
+callers, newly loaded buffers and on-disk files, including edits/deletions while
+discovery or refresh is pending. They cover refreshing incomplete results,
+moved root symbols, budget resets, failed/cancelled refreshes and late
+picker callbacks. Call sites retain their relation's URI and repeated locations;
+initializer variables have distinct labels. A real multi-file clangd fixture
+checks header declarations versus definitions, macro aliases, UTF-16 positions,
+callback registrations and refresh after edits. With installed Mason clangd,
+the isolated Snacks integration also runs LazyVim's actual `gai`/`gao` callbacks
+through picker confirmation and verifies their final source positions.
+Startup checks ensure the model, tree and image modules stay unloaded until used;
+the call tree does not require Snacks, Graphviz or a graph plugin.
+
 Devicetree navigation checks use real Neovim/ripgrep and temporary source and
 generated files. They cover nested/multiline macros, arbitrary/ignored build
 paths, remembered project selections, negative-cache expiry, refresh and

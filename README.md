@@ -69,6 +69,106 @@ Project SDKs, cross-compilers and RTOS workspaces are separate from this editor 
 Snacks is pinned to v2.32.0 in the plugin spec and lockfile to keep `gai`/`gao`
 call hierarchy working. Update both pins together after checking a newer release.
 
+### Native ASCII call tree
+
+Place the cursor on a function name and press **Space c g**. The tree shows the
+current function, **CALLED BY** (incoming callers), and **CALLS** (outgoing callees)
+in the same pane. It uses Neovim's LSP directly, including clangd for C/C++,
+and works through Windows Terminal, WSL, SSH, tmux and nested Neovim terminals.
+No image protocol or additional graph plugin is required.
+Running **Space c g** for another function reuses the call tree pane in the
+current tab. It replaces the old tree and cancels its pending work.
+
+On a macro, `#define`, constant, enum member or variable, **Space c g** shows
+the LSP's symbol details in the same pane instead. For C/C++, clangd can show
+the type, initializer, macro definition, expansion and evaluated constant value
+when available. At a macro's definition it may only provide its expression;
+select a use of the macro to see the expansion for that use. These are static
+values and initializers, not live runtime values. Long details wrap in the pane.
+Press **gd** to open the definition (choose when several are returned), **r**
+to refresh, and **Ctrl-w p** to return. If the LSP has no definition, the selected
+occurrence remains the source target. Selecting a function restores the call
+tree in that pane. Symbol inspection requires LSP hover support and stays
+unloaded until requested. Follow mode continues to track enclosing functions.
+
+The tree starts **Pinned**. Press **f** in the tree to enable **Follow ON**,
+then return to the editor. After 600 ms without cursor movement in Normal mode,
+the tree follows the function containing the cursor, keeping editor focus and
+cursor position. Reading a call to B inside function A keeps A as the root;
+use **Space c g** to select B explicitly. Press **f** again to pin the tree.
+Follow keeps the tree buffer and pane stable and loads only the first level
+when the function changes. Moving within the same function preserves its tree.
+
+Follow requires an attached LSP with document symbols and call hierarchy.
+Document symbols are cached by client, buffer and changedtick for up to eight
+buffers. Editing invalidates that buffer's symbol cache. Insert mode, leaving
+the editor, pinning and closing the tree cancel pending Follow work; late
+responses cannot replace the tree. Previewing source from the tree does not
+change its root. Returning to Normal mode or an LSP attaching to the active
+buffer schedules Follow again, even if the cursor did not move. Temporary empty
+symbol replies, rejected requests and background failures get at most two
+additional attempts per cursor intent; empty replies are not cached. Outside a
+function or while the LSP is unavailable, the previous tree stays visible without
+interrupting editing. **r** still refreshes its
+snapshot when clangd indexing has caught up.
+
+Moving between symbol rows updates the existing code pane while focus stays in
+the tree. Incoming rows show the first call/reference site in the caller;
+outgoing rows show the callee definition. If the LSP returns no site, preview
+falls back to the symbol location. Use **gs** to choose another site when there
+are several. Rapid movement skips intermediate previews, and moving through
+existing rows does not fetch additional hierarchy levels. Preview stops when
+you leave or close the tree and does not recreate a deliberately closed code pane.
+
+Only the first level loads initially. **Enter** expands/collapses functions with
+child calls, and opens source for leaf functions. For an unloaded function it
+fetches its calls first; an empty result opens source automatically while that
+function is still selected. **l** expands without opening source; **h** collapses
+a branch or moves to its parent. Expanding
+a cached branch and resizing the pane do not repeat LSP requests. **Tab** and
+**Shift-Tab** move between functions and section headers. **gd** always opens source in
+the code pane; **Ctrl-w p** returns to the same tree with its cursor and expanded
+branches preserved. A closed code pane is recreated when needed. **K** shows the
+full symbol name, source path, call/reference sites and request details;
+**q** closes the tree. **gs** opens the actual call/reference site for the selected
+relation, with a choice when there are several sites. Incoming sites are in the
+caller; outgoing sites are in the parent function. This helps follow macro aliases
+whose source spelling differs from the function name.
+
+`[+]` means not loaded, `[loading]` means pending, `[no results]` means the LSP
+returned no results in this snapshot,
+`[retry]` means a failed request (l retries), and `[unsupported]` means the
+LSP lacks that direction. `[cycle]` marks recursion and `[shared]` links to a
+function already shown in that section. **l** follows these references within
+the tree; Enter opens their source. Enter on a section header expands/collapses it.
+Source locations use a dim secondary column when space allows, matching the
+automatic preview target: `call file:line` for an incoming call/reference site,
+or `def file:line` for a definition or missing-site fallback. Long names fit
+the pane without horizontal scrolling.
+Non-function symbols carry labels such as `[variable]`: for example, Zephyr's
+`SYS_INIT` creates an initializer containing a function pointer. These references
+are useful for navigation but are not direct function calls.
+
+Requests are asynchronous, with at most two in flight, a 10-second timeout per
+request, and limits of 40 symbols and 120 relations per tree. `[limit]` marks
+truncated branches. `:CallGraphCancel` cancels pending work; expand a branch to
+resume. Closing the tree cancels its work, and delayed results cannot reopen it
+or steal focus. Navigation checks changed buffers and files, including callers
+that were unopened when the tree loaded, and blocks outdated source positions.
+Press **r** in the tree to prepare the original symbol again and fetch a fresh
+first level in both configured directions. Refresh tracks its position across
+buffer edits and clears cached results and budgets. Use it after clangd finishes
+indexing if results appear incomplete; no results does not prove there are no
+calls. An unsuccessful or cancelled refresh keeps stale navigation blocked.
+Use `:CallGraphView incoming` or `:CallGraphView outgoing` to show one direction;
+`:CallGraphView` defaults to both. Graphviz export and the old plugin commands
+are no longer configured, and this feature writes no generated files.
+
+LazyVim's **g a i** opens incoming call sites in the Snacks picker; one caller
+can appear several times when it calls the function at several locations.
+**g a o** opens outgoing callee definitions. Both use the LSP's current index,
+including macro aliases and references from callback registrations.
+
 ## One-time manual setup
 
 ### Nerd Font: on the computer displaying the terminal
