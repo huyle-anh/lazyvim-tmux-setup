@@ -70,6 +70,9 @@ local ok, message = xpcall(function()
           result = {}
         end
       elseif method == "textDocument/prepareCallHierarchy" then
+        if case == "callee" and params.position.line == 1 and params.position.character == 9 then
+          result = { symbols()[2] }
+        end
         for _, item in ipairs(symbols(params.textDocument.uri)) do
           if params.position.line == item.selectionRange.start.line then
             result = { item }
@@ -144,7 +147,18 @@ local ok, message = xpcall(function()
   else
     press("f")
     assert(text():find("Follow ON", 1, true), "Follow mode is not visible")
-    if case == "commandline" then
+    if case == "busy_tree" then
+      hold = "callHierarchy/incomingCalls"
+      initial:load(initial.sections[1].children[1])
+      assert(initial.pending == 1)
+      hold = nil
+      move(6)
+      wait(function()
+        return viewer.last_model.root.item.name == "beta"
+      end, "Old branch blocked moving to another function")
+      held[1]()
+      assert(initial.closed and viewer.last_model.root.item.name == "beta")
+    elseif case == "commandline" then
       move(6)
       local saw_commandline = false
       vim.defer_fn(function()
@@ -223,12 +237,25 @@ local ok, message = xpcall(function()
       )
       assert(initial.closed and text():find("Current: beta", 1, true))
       assert(#calls == 7, "Follow fetched more than symbols plus the first hierarchy level")
-    elseif case == "same_function" then
+    elseif case == "callee" then
       move(2, 10)
+      wait(function()
+        return viewer.last_model.root.item.name == "beta"
+      end, "Name under cursor did not select beta")
+      local before = #calls
+      move(2, 12)
+      idle()
+      assert(#calls == before, "Moving within a callee repeated requests")
+      move(2, 13)
+      wait(function()
+        return viewer.last_model.root.item.name == "alpha"
+      end, "Opening parenthesis did not return to alpha")
+    elseif case == "same_function" then
+      move(2, 6)
       idle()
       assert(
         viewer.last_model == initial and count("textDocument/prepareCallHierarchy") == 1,
-        "Reading a call to beta retargeted alpha's tree"
+        "Reading the return statement retargeted alpha's tree"
       )
       local before = #calls
       move(2, 3)

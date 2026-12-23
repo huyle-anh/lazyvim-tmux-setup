@@ -401,7 +401,11 @@ function Model:prepare(params)
   end
   if self.background or not self.client:supports_method("textDocument/hover", self.buf) then
     self:request("textDocument/prepareCallHierarchy", params, function(err, items)
-      self:present(items[1], err)
+      local item = items[1]
+      if self.background and item and item.kind ~= 6 and item.kind ~= 9 and item.kind ~= 12 then
+        item = nil
+      end
+      self:present(item, err)
     end)
     return
   end

@@ -63,8 +63,9 @@ initializers, refresh after edits and returning to a function tree. LSP fixtures
 cover hover-only servers, Markdown/plaintext/MarkedString content, bounded text,
 missing or multiple definitions, source movement, cancellation and rejecting
 stale hover/definition replies. Initializers are explicitly identified as static.
-Follow checks cover the Pinned default and lazy module loading, 600 ms idle
-debounce, enclosing-function selection, stable background pane/buffer updates,
+Follow checks cover the Pinned default and lazy module loading, 250 ms idle
+debounce, switching between a callee name and the enclosing function,
+switching while a previous branch is loading, stable pane/buffer updates,
 same-function reuse and edited/per-buffer symbol caches. They reject preview
 feedback loops and late results after pinning, Insert mode or closure, keep
 the previous tree on background failure, and ignore unrelated buffer events.

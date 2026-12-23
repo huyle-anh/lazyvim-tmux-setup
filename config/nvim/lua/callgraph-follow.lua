@@ -112,7 +112,49 @@ function Follow:retry(serial, win, buf, tick)
   end, 600)
 end
 
-function Follow:target(client, symbols, serial, win, buf, tick)
+-- Use the start of the token so horizontal movement within a name is cheap.
+local function call_position(win, buf, encoding)
+  local cursor = vim.api.nvim_win_get_cursor(win)
+  local row, col = cursor[1] - 1, cursor[2]
+  local line = vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1]
+  if not line or not line:sub(col + 1, col + 1):match("[%w_]") then
+    return
+  end
+  local first = col
+  while first > 0 and line:sub(first, first):match("[%w_]") do
+    first = first - 1
+  end
+  local ok, node = pcall(vim.treesitter.get_node, { bufnr = buf, pos = { row, col } })
+  if ok and node and (vim.bo[buf].filetype == "c" or vim.bo[buf].filetype == "cpp") then
+    local parent = node:parent()
+    if not parent or (node:type() ~= "identifier" and node:type() ~= "field_identifier") then
+      return
+    end
+    while
+      parent
+      and (
+        parent:type() == "field_expression"
+        or parent:type() == "qualified_identifier"
+        or parent:type() == "template_function"
+        or parent:type() == "template_method"
+      )
+    do
+      local field = parent:type() == "field_expression" and "field" or "name"
+      if parent:field(field)[1] ~= node then
+        return
+      end
+      node, parent = parent, parent:parent()
+    end
+    if not parent or parent:type() ~= "call_expression" or parent:field("function")[1] ~= node then
+      return
+    end
+  elseif not line:sub(first + 1):match("^[%a_][%w_]*%s*%(") then
+    return
+  end
+  return { line = row, character = vim.lsp.util.character_offset(buf, row, first, encoding) }
+end
+
+function Follow:target(client, symbols, serial, win, buf, tick, enclosing_only)
   if not self:valid(serial, win, buf, tick) then
     return
   end
@@ -122,7 +164,9 @@ function Follow:target(client, symbols, serial, win, buf, tick)
     self.attempt = nil
     return
   end
-  local key = identity(params.textDocument.uri, item.selection.start)
+  local call = not enclosing_only and call_position(win, buf, client.offset_encoding)
+  params.position = call or item.selection.start
+  local key = identity(params.textDocument.uri, params.position)
   local model = self.view.model
   local valid = model:valid()
   if model.client == client and model.root.key == key and valid then
@@ -133,7 +177,6 @@ function Follow:target(client, symbols, serial, win, buf, tick)
   if self.attempt == attempt and valid then
     return
   end
-  params.position = item.selection.start
   local draft = require("callgraph-view").run({
     background = true,
     client = client,
@@ -148,13 +191,17 @@ function Follow:target(client, symbols, serial, win, buf, tick)
     on_complete = function(result)
       if self.serial == serial then
         self.pending, self.attempt = nil, result and attempt or nil
-        if not result then
+        if not result and call then
+          self:target(client, symbols, serial, win, buf, tick, true)
+        elseif not result then
           self:retry(serial, win, buf, tick)
         end
       end
     end,
   })
-  self.pending = draft and not draft.completed and draft or nil
+  if draft and not draft.completed then
+    self.pending = draft
+  end
 end
 
 function Follow:inspect(serial, win, buf, tick)
@@ -162,7 +209,7 @@ function Follow:inspect(serial, win, buf, tick)
     return
   end
   local model = self.view.model
-  if model.pending > 0 or model.refreshing then
+  if model.refreshing then
     self:schedule()
     return
   end
@@ -242,7 +289,7 @@ function Follow:schedule(event)
   self.timer = vim.defer_fn(function()
     self.timer = nil
     self:inspect(serial, win, buf, tick)
-  end, 600)
+  end, 250)
 end
 
 function M.toggle(view)

@@ -113,6 +113,24 @@ local ok, message = xpcall(function()
     vim.api.nvim_win_get_buf(tree_win) == stable_buf and #vim.api.nvim_list_wins() == initial_windows,
     "Real clangd Follow replaced the tree pane"
   )
+  vim.api.nvim_win_set_cursor(win, { 2, 34 })
+  vim.api.nvim_exec_autocmds("CursorMoved", { buffer = source })
+  assert(
+    vim.wait(2500, function()
+      return viewer.last_model.root.item.name == "leaf"
+    end, 10),
+    "Follow missed leaf()"
+  )
+  vim.api.nvim_win_set_cursor(win, { 2, 37 })
+  vim.api.nvim_exec_autocmds("CursorMoved", { buffer = source })
+  assert(
+    vim.wait(2500, function()
+      return viewer.last_model.root.item.name == "middle"
+    end, 10),
+    "Follow did not return to middle"
+  )
+  -- Esc moves one column left. Keep that position outside the callee name.
+  vim.api.nvim_win_set_cursor(win, { 2, 32 })
   local before_edit = viewer.last_model
   vim.api.nvim_feedkeys(vim.keycode("i<Space><BS><Esc>"), "xt", false)
   assert(

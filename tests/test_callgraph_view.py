@@ -78,7 +78,7 @@ class CallGraphViewTests(unittest.TestCase):
         self.run_follow_case('sync_symbols')
 
     def test_follow_updates_in_the_background(self):
-        for case in ('basic', 'same_function', 'debounce', 'cache_edit', 'other_buffer', 'external_update'):
+        for case in ('basic', 'same_function', 'debounce', 'cache_edit', 'other_buffer', 'external_update', 'busy_tree', 'callee'):
             with self.subTest(case=case):
                 self.run_follow_case(case)
 

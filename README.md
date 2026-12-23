@@ -89,15 +89,17 @@ Press **gd** to open the definition (choose when several are returned), **r**
 to refresh, and **Ctrl-w p** to return. If the LSP has no definition, the selected
 occurrence remains the source target. Selecting a function restores the call
 tree in that pane. Symbol inspection requires LSP hover support and stays
-unloaded until requested. Follow mode continues to track enclosing functions.
+unloaded until requested. Follow mode tracks functions only.
 
 The tree starts **Pinned**. Press **f** in the tree to enable **Follow ON**,
-then return to the editor. After 600 ms without cursor movement in Normal mode,
-the tree follows the function containing the cursor, keeping editor focus and
-cursor position. Reading a call to B inside function A keeps A as the root;
-use **Space c g** to select B explicitly. Press **f** again to pin the tree.
+then use **Ctrl-w p** to return to the editor. After 250 ms without movement
+in Normal mode, Follow checks the cursor position. Inside A, placing the
+cursor on the name B in `B(arg)` shows B when the LSP resolves the call.
+Moving onto the parentheses, arguments or surrounding code returns to A.
+Press **f** in the tree again to pin it.
 Follow keeps the tree buffer and pane stable and loads only the first level
-when the function changes. Moving within the same function preserves its tree.
+when the function changes. Pending branch requests for the previous function
+do not block switching. Moving within the same name reuses the tree.
 
 Follow requires an attached LSP with document symbols and call hierarchy.
 Document symbols are cached by client, buffer and changedtick for up to eight
