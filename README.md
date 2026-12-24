@@ -482,7 +482,9 @@ Keys separated by "then" are pressed sequentially. The LazyVim leader is Space.
 
 In editor buffers, drag with the left mouse button and release to copy the
 selection automatically. This applies to code, Markdown, text and other files,
-including selections across lines. Copying leaves the editor in Normal mode
+including selections across lines. The **Space c g** pane also supports
+copying tree text and symbol details this way. Right-aligned location hints
+are virtual text and are excluded. Copying leaves the editor in Normal mode
 without changing the file. A plain click only moves the cursor. It uses the
 same clipboard helper as terminal selections; copying to the local computer
 over SSH requires the X11 forwarding described above.

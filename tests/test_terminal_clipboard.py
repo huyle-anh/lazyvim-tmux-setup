@@ -19,6 +19,11 @@ REPO = Path(__file__).resolve().parents[1]
 @unittest.skipUnless(os.environ.get('RUN_NVIM_TESTS') == '1' and shutil.which('nvim'),
                      'Set RUN_NVIM_TESTS=1; Neovim is required')
 class TerminalClipboardTests(unittest.TestCase):
+    def test_mouse_release_copies_callgraph(self):
+        for case in ('callgraph', 'macro'):
+            with self.subTest(case=case):
+                self.run_case(False, case)
+
     def test_mouse_release_copies_editor_files(self):
         for case in ('code', 'markdown', 'text', 'unicode', 'multiline', 'double_click'):
             with self.subTest(case=case):

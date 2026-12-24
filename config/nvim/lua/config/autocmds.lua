@@ -76,7 +76,7 @@ for _, key in ipairs({ "<LeftRelease>", "<2-LeftRelease>", "<3-LeftRelease>", "<
     if vim.bo.buftype == "terminal" then
       return release .. "y<Cmd>startinsert<CR>"
     end
-    if vim.bo.buftype == "" then
+    if vim.bo.buftype == "" or vim.bo.filetype == "callgraph" then
       mouse_copy_buf = vim.api.nvim_get_current_buf()
       return release .. "y"
     end
