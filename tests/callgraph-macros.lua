@@ -239,7 +239,6 @@ local ok, message = xpcall(function()
   assert(vim.api.nvim_get_current_win() == source_win and vim.api.nvim_win_get_cursor(0)[1] == 3)
   if vim.env.CALLGRAPH_SNACKS == "1" then
     vim.api.nvim_set_current_win(tree_win)
-    press("f")
     vim.api.nvim_set_current_win(source_win)
     vim.api.nvim_win_set_buf(source_win, vim.fn.bufnr(app))
     vim.api.nvim_win_set_cursor(source_win, { 3, 35 })

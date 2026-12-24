@@ -61,7 +61,7 @@ class CallGraphViewTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn('PASS: call tree Follow ' + case, result.stdout + result.stderr)
 
-    def test_follow_is_opt_in(self):
+    def test_follow_starts_enabled(self):
         self.run_follow_case('default')
 
     def test_follow_resumes_after_real_mode_transitions(self):

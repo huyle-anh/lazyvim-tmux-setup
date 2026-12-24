@@ -241,11 +241,14 @@ function M.open(model, options)
     end
     add((model.info and "Symbol: " or "Current: ") .. label(model.root.item), { node = model.root, path = "root" })
     add(summary())
-    add(model.info and "gd source · r refresh · f Follow" or "Enter open · h/l fold · q back · f follow")
+    local toggle_hint = view.follow and view.follow.enabled and "f pin" or "f enable Follow"
+    add(toggle_hint .. (model.info and " · Enter source · r refresh" or " · Enter open · h/l fold · q back"))
     if model.info then
       add("")
-      add("Static values/initializers; not live runtime values.", nil, true)
-      add("")
+      if model.info.kind ~= "macro" then
+        add("Static values/initializers; not live runtime values.", nil, true)
+        add("")
+      end
       for _, line in ipairs(model.info.lines) do
         add(line, nil, true)
       end
@@ -706,7 +709,7 @@ function M.open(model, options)
     render()
   end
   model.on_change = render
-  render()
+  require("callgraph-follow").toggle(view)
   return buf
 end
 

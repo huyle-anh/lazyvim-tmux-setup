@@ -139,13 +139,11 @@ local ok, message = xpcall(function()
     vim.api.nvim_exec_autocmds("CursorMoved", { buffer = source })
   end
   if case == "default" then
-    assert(text():find("Pinned", 1, true), "Follow must start pinned")
-    assert(not package.loaded["callgraph-follow"], "Follow loaded before being enabled")
+    assert(text():find("Follow ON", 1, true), "Follow must start enabled")
     move(6)
     idle()
-    assert(#calls == 3 and initial.root.item.name == "alpha", "Pinned tree followed the editor")
+    assert(viewer.last_model.root.item.name == "beta", "New tree ignored editor movement")
   else
-    press("f")
     assert(text():find("Follow ON", 1, true), "Follow mode is not visible")
     if case == "busy_tree" then
       hold = "callHierarchy/incomingCalls"

@@ -89,14 +89,28 @@ Press **gd** to open the definition (choose when several are returned), **r**
 to refresh, and **Ctrl-w p** to return. If the LSP has no definition, the selected
 occurrence remains the source target. Selecting a function restores the call
 tree in that pane. Symbol inspection requires LSP hover support and stays
-unloaded until requested. Follow mode tracks functions only.
+unloaded until requested.
 
-The tree starts **Pinned**. Press **f** in the tree to enable **Follow ON**,
-then use **Ctrl-w p** to return to the editor. After 250 ms without movement
+For Zephyr `CONFIG_*` macros, **VALUE** shows the value reported by clangd
+or a literal from the macro definition. If hover returns no information,
+the pane looks for `zephyr/.config` beside the resolved path of the nearest
+`compile_commands.json`. **KCONFIG** shows the saved setting and **BUILD**
+identifies the file. An explicitly disabled option reads **Not set (n)**.
+An unknown option reads **Unavailable**. A numeric zero stays **0**.
+
+Each new pane starts with **Follow ON**. Click a symbol in the editor or
+use **Ctrl-w p** to return to the editor. After 250 ms without movement
 in Normal mode, Follow checks the cursor position. Inside A, placing the
 cursor on the name B in `B(arg)` shows B when the LSP resolves the call.
-Moving onto the parentheses, arguments or surrounding code returns to A.
-Press **f** in the tree again to pin it.
+For C/C++, moving onto a macro, constant, enum member or variable shows
+the static information reported by clangd, including identifiers used as
+arguments. This also works on a macro definition outside a function.
+Moving onto parentheses or blank space inside A returns to its call tree.
+Use **Enter** or **gd** in the details pane to open the definition.
+Follow caches up to 32 value results by occurrence so different arguments
+to a macro keep their own expansions. It checks the source and definition
+files before reuse. Press **r** to clear cached values and query again.
+Press **f** in the tree to pin it. Press **f** again to resume Follow.
 Follow keeps the tree buffer and pane stable and loads only the first level
 when the function changes. Pending branch requests for the previous function
 do not block switching. Moving within the same name reuses the tree.
@@ -110,7 +124,7 @@ change its root. Returning to Normal mode or an LSP attaching to the active
 buffer schedules Follow again, even if the cursor did not move. Temporary empty
 symbol replies, rejected requests and background failures get at most two
 additional attempts per cursor intent; empty replies are not cached. Outside a
-function or while the LSP is unavailable, the previous tree stays visible without
+function with no recognized symbol, the previous view stays visible without
 interrupting editing. **r** still refreshes its
 snapshot when clangd indexing has caught up.
 

@@ -63,7 +63,12 @@ initializers, refresh after edits and returning to a function tree. LSP fixtures
 cover hover-only servers, Markdown/plaintext/MarkedString content, bounded text,
 missing or multiple definitions, source movement, cancellation and rejecting
 stale hover/definition replies. Initializers are explicitly identified as static.
-Follow checks cover the Pinned default and lazy module loading, 250 ms idle
+Zephyr fixtures check CONFIG_ literals, explicitly disabled and missing options,
+and reloading the build settings after a change to zephyr/.config.
+Real clangd checks Follow across definitions, macro invocations, constants,
+variables and the enclosing function, including position-specific caching,
+invalidation on edits, stable editor focus and Enter navigation.
+Follow checks cover automatic activation on opening a tree, pinning, lazy module loading, 250 ms idle
 debounce, switching between a callee name and the enclosing function,
 switching while a previous branch is loading, stable pane/buffer updates,
 same-function reuse and edited/per-buffer symbol caches. They reject preview

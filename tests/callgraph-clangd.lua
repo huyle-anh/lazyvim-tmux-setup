@@ -94,7 +94,6 @@ local ok, message = xpcall(function()
     return viewer.last_model.node_count == 3
   end, 10))
   local stable_buf = vim.api.nvim_get_current_buf()
-  vim.fn.maparg("f", "n", false, true).callback()
   vim.api.nvim_set_current_win(win)
   vim.api.nvim_win_set_buf(win, source)
   vim.api.nvim_win_set_cursor(win, { 2, 32 })

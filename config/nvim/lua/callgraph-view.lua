@@ -339,6 +339,59 @@ function Model:publish()
   self:complete(true)
 end
 
+-- Retain only the locations and freshness checks, never the old view or its callbacks.
+function Model:info_snapshot()
+  return setmetatable(
+    { buf = self.buf, tick = self.tick, client = self.client, files = self.files, info = self.info },
+    Model
+  )
+end
+
+function Model:display_info(item, info, err)
+  if not self:valid() then
+    self:present(nil, { message = "Source changed or LSP stopped; press r to refresh" })
+    return
+  end
+  if not info then
+    self:present(nil, err)
+    return
+  end
+  if
+    not self.on_change
+    and (
+      not vim.api.nvim_win_is_valid(self.win)
+      or vim.api.nvim_get_current_win() ~= self.win
+      or vim.api.nvim_win_get_buf(self.win) ~= self.buf
+      or not vim.deep_equal(vim.api.nvim_win_get_cursor(self.win), self.source_cursor)
+    )
+  then
+    self:close()
+    return
+  end
+  local watched = { info.location }
+  vim.list_extend(watched, info.locations)
+  for _, location in ipairs(watched) do
+    if not self:watch(location.uri) then
+      self:present(nil, { message = self.status })
+      return
+    end
+  end
+  local root = {
+    name = info.name,
+    kind = item and item.kind or 13,
+    detail_kind = info.kind,
+    uri = info.location.uri,
+    selectionRange = info.location.range,
+    range = info.location.range,
+    location_kind = info.location_kind,
+  }
+  self.root = { key = key(root), id = 1, item = root }
+  self.nodes, self.branches, self.edges, self.sections = { [self.root.key] = self.root }, {}, {}, {}
+  self.node_count, self.edge_count = 1, 0
+  self.info, self.refreshing, self.stale, self.status = info, false, false, nil
+  self:publish()
+end
+
 function Model:show_info(params, item, hover)
   require("callgraph-info").read(
     self,
@@ -348,58 +401,36 @@ function Model:show_info(params, item, hover)
     },
     hover,
     function(info, err)
-      if not self:valid() then
-        self:present(nil, { message = "Source changed or LSP stopped; press r to refresh" })
-        return
-      end
-      if not info then
-        self:present(nil, err)
-        return
-      end
-      if
-        not self.on_change
-        and (
-          not vim.api.nvim_win_is_valid(self.win)
-          or vim.api.nvim_get_current_win() ~= self.win
-          or vim.api.nvim_win_get_buf(self.win) ~= self.buf
-          or not vim.deep_equal(vim.api.nvim_win_get_cursor(self.win), self.source_cursor)
-        )
-      then
-        self:close()
-        return
-      end
-      local watched = { info.location }
-      vim.list_extend(watched, info.locations)
-      for _, location in ipairs(watched) do
-        if not self:watch(location.uri) then
-          self:present(nil, { message = self.status })
-          return
-        end
-      end
-      local root = {
-        name = info.name,
-        kind = item and item.kind or 13,
-        detail_kind = info.kind,
-        uri = info.location.uri,
-        selectionRange = info.location.range,
-        range = info.location.range,
-        location_kind = info.location_kind,
-      }
-      self.root = { key = key(root), id = 1, item = root }
-      self.nodes, self.branches, self.edges, self.sections = { [self.root.key] = self.root }, {}, {}, {}
-      self.node_count, self.edge_count = 1, 0
-      self.info, self.refreshing, self.stale, self.status = info, false, false, nil
-      self:publish()
+      self:display_info(item, info, err)
     end
   )
 end
 
 function Model:prepare(params)
+  -- Refresh may point at a renamed option. Only use the token at the actual LSP position.
+  local pos = params.position
+  local line = vim.api.nvim_buf_get_lines(self.buf, pos.line, pos.line + 1, false)[1] or ""
+  local col = vim.str_byteindex(line, self.encoding, pos.character, false)
+  local first = col
+  while first > 0 and line:sub(first, first):match("[%w_]") do
+    first = first - 1
+  end
+  local left = line:sub(first + 1, col)
+  local right = line:sub(col + 1):match("^[%w_]+")
+  self.source_name = right and left .. right or ""
+  if self.cached_info then
+    local info = self.cached_info
+    self.cached_info = nil
+    self:display_info(nil, info)
+    return
+  end
   if self.inspect_only then
     self:show_info(params)
     return
   end
-  if self.background or not self.client:supports_method("textDocument/hover", self.buf) then
+  if
+    (self.background and not self.inspect_symbol) or not self.client:supports_method("textDocument/hover", self.buf)
+  then
     self:request("textDocument/prepareCallHierarchy", params, function(err, items)
       local item = items[1]
       if self.background and item and item.kind ~= 6 and item.kind ~= 9 and item.kind ~= 12 then
@@ -421,7 +452,10 @@ function Model:prepare(params)
     local item = items[1]
     local info = not hover_err and require("callgraph-info").parse(hover)
     local callable = key(item) and (item.kind == 6 or item.kind == 9 or item.kind == 12)
-    if info and (info.kind == "macro" or not callable) then
+    if
+      (info and (info.kind == "macro" or not callable))
+      or (not hover_err and not callable and self.source_name:match("^CONFIG_[%w_]+$"))
+    then
       self:show_info(params, item, hover)
     elseif not callable and not prepare_err then
       self:present(nil, hover_err or { message = "LSP returned no symbol information at this position" })
@@ -514,6 +548,9 @@ function Model:refresh()
     return
   end
   self:cancel()
+  if self.view and self.view.follow then
+    self.view.follow:clear_values()
+  end
   self.baseline = baseline()
   self.files, self.tick = {}, vim.api.nvim_buf_get_changedtick(self.buf)
   self:watch(vim.uri_from_bufnr(self.buf))
@@ -607,8 +644,9 @@ function M.run(options)
     guard = options.guard,
     completion = options.on_complete,
     tab = tab,
-    inspect_only = inspect_only,
-    source_name = vim.fn.expand("<cword>"),
+    inspect_only = inspect_only or options.inspect_only,
+    inspect_symbol = options.inspect_symbol,
+    cached_info = options.cached_info,
     source_cursor = vim.api.nvim_win_get_cursor(win),
   }, Model)
   if view and not options.background then

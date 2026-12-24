@@ -41,6 +41,39 @@ function M.parse(hover)
   if #lines == 0 then
     return
   end
+  if kind == "macro" and name and not plaintext then
+    local formatted = {}
+    for i, line in ipairs(lines) do
+      if i > 1 then
+        local value = line:match("^Value = (.+)$")
+        if value then
+          vim.list_extend(formatted, { "VALUE", value })
+        elseif line:match("^#define%s") then
+          if name:match("^CONFIG_%w") and not vim.tbl_contains(formatted, "VALUE") then
+            local literal = line:match("^#define%s+" .. vim.pesc(name) .. "%s+(.+)$")
+            if
+              literal
+              and (
+                literal:match("^[-+]?%d+[uUlL]*$")
+                or literal:match("^0[xX]%x+[uUlL]*$")
+                or literal:match('^"[^"]*"$')
+              )
+            then
+              vim.list_extend(formatted, { "VALUE", literal, "" })
+            end
+          end
+          vim.list_extend(formatted, { "DEFINITION", line })
+        elseif line == "// Expands to" then
+          formatted[#formatted + 1] = "EXPANSION"
+        elseif line ~= "" or #formatted > 0 then
+          formatted[#formatted + 1] = line
+        end
+      end
+    end
+    if #formatted > 0 then
+      lines = formatted
+    end
+  end
   return { lines = lines, kind = kind and kind:lower(), name = name }
 end
 
@@ -62,10 +95,59 @@ local function locations(result)
   return ret
 end
 
+local values = { macro = true, variable = true, enumerator = true, constant = true, field = true, parameter = true }
+
+-- Only consult the build linked to this source tree. A missing option
+-- is not equivalent to an explicit "# CONFIG_X is not set".
+local config_cache = {}
+local function config_fallback(model, name)
+  local info = { name = name, kind = "macro", lines = { "VALUE", "Unavailable" }, fallback = true }
+  local db = vim.fs.find("compile_commands.json", {
+    path = vim.fs.dirname(vim.api.nvim_buf_get_name(model.buf)),
+    upward = true,
+  })[1]
+  local resolved = db and vim.uv.fs_realpath(db)
+  if not resolved then
+    return info
+  end
+  local path = vim.fs.joinpath(vim.fs.dirname(resolved), "zephyr", ".config")
+  local stat = vim.uv.fs_stat(path)
+  if not stat or stat.type ~= "file" or stat.size > 4194304 then
+    return info
+  end
+  local stamp = { path, stat.ino, stat.size, stat.mtime, stat.ctime }
+  if not vim.deep_equal(config_cache.stamp, stamp) then
+    local ok, entries = pcall(vim.fn.readfile, path)
+    if not ok then
+      return info
+    end
+    local options = {}
+    for _, line in ipairs(entries) do
+      local key, value = line:match("^(CONFIG_[%w_]+)=(.*)$")
+      if key then
+        options[key] = value
+      else
+        local disabled = line:match("^# (CONFIG_[%w_]+) is not set$")
+        if disabled then
+          options[disabled] = "Not set (n)"
+        end
+      end
+    end
+    config_cache = { stamp = stamp, options = options }
+  end
+  if config_cache.options[name] then
+    info.lines = { "KCONFIG", config_cache.options[name], "", "BUILD", path }
+  end
+  return info
+end
+
 function M.read(model, params, metadata, hover, callback)
   local function consume(err, result)
     local info = not err and M.parse(result)
-    if not info then
+    if not info and not err and metadata.name and metadata.name:match("^CONFIG_[%w_]+$") then
+      info = config_fallback(model, metadata.name)
+    end
+    if not info or (model.inspect_symbol and not values[info.kind]) then
       callback(nil, err or { message = "LSP returned no symbol information at this position" })
       return
     end
@@ -73,7 +155,7 @@ function M.read(model, params, metadata, hover, callback)
     info.kind = info.kind or metadata.kind or "symbol"
     local fallback = {
       uri = params.textDocument.uri,
-      range = result.range or { start = params.position, ["end"] = params.position },
+      range = (result and result.range) or { start = params.position, ["end"] = params.position },
     }
     local function finish(def_err, definitions)
       info.locations = not def_err and locations(definitions) or {}

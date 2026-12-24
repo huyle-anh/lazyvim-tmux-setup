@@ -15,13 +15,26 @@ local ok, message = xpcall(function()
     "int caller(void) { return FOO_ALIAS(threshold) + BIT_MASK(2) + LIMIT + READY; }",
     "#define foo(n) foo(n)",
     "int wrapped(void) { return foo(5); }",
+    "#define CONFIG_ZERO 0",
+    "#ifdef CONFIG_DISABLED",
+    "#endif",
+    "#ifdef CONFIG_UNKNOWN",
+    "#endif",
+    "#define CONFIG_FLAG 1",
   }
   vim.fn.writefile(lines, path)
+  vim.fn.mkdir(root .. "/zephyr", "p")
+  vim.fn.writefile({ "CONFIG_ZERO=0", "# CONFIG_DISABLED is not set", "CONFIG_FLAG=y" }, root .. "/zephyr/.config")
   vim.fn.writefile(
     { vim.json.encode({ { directory = root, file = path, arguments = { "cc", "-c", path } } }) },
     root .. "/compile_commands.json"
   )
   vim.cmd.edit(path)
+  vim.bo.filetype = "c"
+  if vim.treesitter.language.add("c") then
+    vim.treesitter.start(0, "c")
+    vim.treesitter.get_parser(0):parse()
+  end
   local source, editor = vim.api.nvim_get_current_buf(), vim.api.nvim_get_current_win()
   local id = vim.lsp.start({
     name = "clangd",
@@ -75,7 +88,10 @@ local ok, message = xpcall(function()
     "Macro value/definition was omitted"
   )
   assert(
-    details:find("Expands to", 1, true) and not details:find("INCOMING", 1, true),
+    details:find("EXPANSION", 1, true)
+      and details:find("VALUE", 1, true)
+      and details:find("DEFINITION", 1, true)
+      and not details:find("INCOMING", 1, true),
     "Macro was rendered as call hierarchy"
   )
   assert(vim.wo.wrap, "Long symbol values were not readable in the pane")
@@ -116,6 +132,60 @@ local ok, message = xpcall(function()
   assert(details:find("#define foo(n) foo(n)", 1, true), "A same-named macro wrapper opened the function graph")
   details = open(8, "foo", false)
   assert(details:find("INCOMING", 1, true) and not vim.wo.wrap, "Returning to a function did not restore the tree")
+  local requests = 0
+  assert(open(14, "CONFIG_DISABLED", true):find("Not set", 1, true))
+  local request = client.request
+  function client:request(method, ...)
+    if method == "textDocument/hover" or method == "textDocument/definition" then
+      requests = requests + 1
+    end
+    return request(self, method, ...)
+  end
+  vim.api.nvim_set_current_win(editor)
+  local function follow(row, token, expected, info, detail)
+    local cursor = { row, assert(lines[row]:find(token, 1, true)) - 1 }
+    vim.api.nvim_win_set_cursor(editor, cursor)
+    vim.api.nvim_exec_autocmds("CursorMoved", { buffer = source })
+    assert(
+      vim.wait(3000, function()
+        local model = viewer.last_model
+        return model.root.item.name == expected
+          and not not model.info == info
+          and model.pending == 0
+          and (not detail or text():find(detail, 1, true))
+      end, 10),
+      "Follow missed " .. token .. ": " .. text()
+    )
+    assert(vim.api.nvim_get_current_win() == editor and vim.deep_equal(cursor, vim.api.nvim_win_get_cursor(editor)))
+    assert(vim.api.nvim_win_get_buf(tree) == tree_buf and #vim.api.nvim_list_wins() == 2)
+  end
+  follow(10, "LIMIT", "LIMIT", true, "64")
+  follow(13, "CONFIG_ZERO", "CONFIG_ZERO", true, "VALUE\n0")
+  follow(14, "CONFIG_DISABLED", "CONFIG_DISABLED", true, "Not set")
+  follow(16, "CONFIG_UNKNOWN", "CONFIG_UNKNOWN", true, "Unavailable")
+  vim.fn.writefile({ "CONFIG_DISABLED=42" }, root .. "/zephyr/.config")
+  follow(14, "CONFIG_DISABLED", "CONFIG_DISABLED", true, "KCONFIG\n42")
+  follow(18, "CONFIG_FLAG", "CONFIG_FLAG", true, "VALUE\n1")
+  follow(10, "READY", "READY", true, "7")
+  local before = requests
+  follow(10, "LIMIT", "LIMIT", true, "64")
+  assert(requests == before, "Cached macro queried the LSP again")
+  follow(2, "LIMIT", "LIMIT", true, "#define LIMIT")
+  vim.wait(400, function()
+    return false
+  end)
+  assert(not text():find("EXPANSION", 1, true), "Definition reused the expansion of a usage")
+  follow(10, "threshold", "threshold", true, "const unsigned")
+  follow(10, "BIT_MASK", "BIT_MASK", true, "#define BIT_MASK")
+  follow(10, "FOO_ALIAS", "FOO_ALIAS", true, "#define FOO_ALIAS")
+  follow(10, " + ", "caller", false)
+  follow(8, "counter", "counter", true, "counter = 3")
+  follow(8, " + ", "foo", false)
+  vim.api.nvim_buf_set_lines(source, 0, 1, false, { "#define BASE 8" })
+  follow(10, "LIMIT", "LIMIT", true, "16 (0x10)")
+  vim.api.nvim_set_current_win(tree)
+  vim.fn.maparg("<CR>", "n", false, true).callback()
+  assert(vim.api.nvim_get_current_win() == editor and vim.fn.line(".") == 2, "Enter missed macro definition")
   client:stop(true)
   print("PASS: real clangd macro, constant and variable values share the call tree pane")
 end, debug.traceback)

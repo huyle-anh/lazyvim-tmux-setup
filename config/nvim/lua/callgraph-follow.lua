@@ -81,6 +81,7 @@ function Follow:close()
   self.enabled = false
   self:cancel()
   self.cache = {}
+  self:clear_values()
   if self.group then
     vim.api.nvim_del_augroup_by_id(self.group)
     self.group = nil
@@ -113,7 +114,7 @@ function Follow:retry(serial, win, buf, tick)
 end
 
 -- Use the start of the token so horizontal movement within a name is cheap.
-local function call_position(win, buf, encoding)
+local function token_position(win, buf, encoding)
   local cursor = vim.api.nvim_win_get_cursor(win)
   local row, col = cursor[1] - 1, cursor[2]
   local line = vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1]
@@ -124,8 +125,15 @@ local function call_position(win, buf, encoding)
   while first > 0 and line:sub(first, first):match("[%w_]") do
     first = first - 1
   end
+  if not line:sub(first + 1):match("^[%a_]") then
+    return
+  end
+  local pos = { line = row, character = vim.lsp.util.character_offset(buf, row, first, encoding) }
   local ok, node = pcall(vim.treesitter.get_node, { bufnr = buf, pos = { row, col } })
   if ok and node and (vim.bo[buf].filetype == "c" or vim.bo[buf].filetype == "cpp") then
+    if node:type() == "preproc_arg" then
+      return pos, false
+    end
     local parent = node:parent()
     if not parent or (node:type() ~= "identifier" and node:type() ~= "field_identifier") then
       return
@@ -141,17 +149,31 @@ local function call_position(win, buf, encoding)
     do
       local field = parent:type() == "field_expression" and "field" or "name"
       if parent:field(field)[1] ~= node then
-        return
+        return pos, false
       end
       node, parent = parent, parent:parent()
     end
-    if not parent or parent:type() ~= "call_expression" or parent:field("function")[1] ~= node then
+    if parent and parent:type() == "function_declarator" then
       return
     end
-  elseif not line:sub(first + 1):match("^[%a_][%w_]*%s*%(") then
-    return
+    return pos, parent and parent:type() == "call_expression" and parent:field("function")[1] == node
   end
-  return { line = row, character = vim.lsp.util.character_offset(buf, row, first, encoding) }
+  return pos, line:sub(first + 1):match("^[%a_][%w_]*%s*%(") ~= nil
+end
+
+function Follow:clear_values()
+  self.values, self.value_order = {}, {}
+  self.attempt, self.attempt_model = nil, nil
+end
+
+function Follow:remember(key, model)
+  if not self.values[key] then
+    self.value_order[#self.value_order + 1] = key
+    if #self.value_order > 32 then
+      self.values[table.remove(self.value_order, 1)] = nil
+    end
+  end
+  self.values[key] = model:info_snapshot()
 end
 
 function Follow:target(client, symbols, serial, win, buf, tick, enclosing_only)
@@ -160,25 +182,36 @@ function Follow:target(client, symbols, serial, win, buf, tick, enclosing_only)
   end
   local params = vim.lsp.util.make_position_params(win, client.offset_encoding)
   local item = enclosing(symbols, params.textDocument.uri, params.position)
-  if not item then
+  local token, call
+  local hover = client:supports_method("textDocument/hover", buf)
+  if not enclosing_only then
+    token, call = token_position(win, buf, client.offset_encoding)
+    if (not hover and not call) or (item and vim.deep_equal(token, item.selection.start)) then
+      token = nil
+    end
+  end
+  if not item and not token then
     self.attempt = nil
     return
   end
-  local call = not enclosing_only and call_position(win, buf, client.offset_encoding)
-  params.position = call or item.selection.start
+  params.position = token or item.selection.start
   local key = identity(params.textDocument.uri, params.position)
   local model = self.view.model
   local valid = model:valid()
-  if model.client == client and model.root.key == key and valid then
+  if not model.info and model.client == client and model.root.key == key and valid then
     self.attempt = nil
     return
   end
   local attempt = key .. ":" .. tick .. ":" .. client.id
-  if self.attempt == attempt and valid then
+  if self.attempt == attempt and self.attempt_model == model and valid and not (model.info and model.info.fallback) then
     return
   end
+  local cached = self.values[attempt]
   local draft = require("callgraph-view").run({
     background = true,
+    inspect_symbol = token ~= nil and hover,
+    inspect_only = token ~= nil and not call,
+    cached_info = cached and cached:valid() and cached.info or nil,
     client = client,
     direction = model.direction,
     max_nodes = model.max_nodes,
@@ -190,10 +223,12 @@ function Follow:target(client, symbols, serial, win, buf, tick, enclosing_only)
     end,
     on_complete = function(result)
       if self.serial == serial then
-        self.pending, self.attempt = nil, result and attempt or nil
-        if not result and call then
+        self.pending, self.attempt, self.attempt_model = nil, result and attempt or nil, result
+        if result and result.info and not result.info.fallback then
+          self:remember(attempt, result)
+        elseif not result and token and item then
           self:target(client, symbols, serial, win, buf, tick, true)
-        elseif not result then
+        elseif not result and not token then
           self:retry(serial, win, buf, tick)
         end
       end
@@ -247,6 +282,15 @@ function Follow:inspect(serial, win, buf, tick)
     stop(self.deadline)
     self.deadline = nil
     local symbols = type(result) == "table" and result or {}
+    if
+      not err
+      and #symbols == 0
+      and client:supports_method("textDocument/hover", buf)
+      and token_position(win, buf, client.offset_encoding)
+    then
+      self:target(client, symbols, serial, win, buf, tick)
+      return
+    end
     if err or #symbols == 0 then
       self:retry(serial, win, buf, tick)
       return
@@ -298,8 +342,8 @@ function M.toggle(view)
     self = setmetatable({ view = view, enabled = false, serial = 0, cache = {}, order = {} }, Follow)
     view.follow = self
   end
+  self:clear_values()
   self.enabled = not self.enabled
-  self.attempt = nil
   self:cancel()
   if self.enabled then
     self.group = vim.api.nvim_create_augroup("callgraph.follow." .. view.buf, { clear = true })
