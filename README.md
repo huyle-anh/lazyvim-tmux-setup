@@ -494,12 +494,27 @@ over SSH requires the X11 forwarding described above.
 | Keys | Action |
 |---|---|
 | Ctrl+/ | Show or hide the terminal |
+| Space, then `t`, then `t` | Toggle this editor's terminal in Normal mode |
 | F6 in the terminal | Toggle fullscreen; press again to restore its previous size |
 | Space, then `f`, then `t` | Open a terminal at the project root |
 | Space, then `f`, then `T` | Open a terminal in the current directory |
 | Ctrl+\, then Ctrl+N | Enter the outer Neovim's terminal Normal mode |
 | Enter in terminal Normal mode | Resume terminal input |
 | Select text and release the mouse | Copy the selection |
+
+With **Space c g** open in the current tab, **Ctrl+/** splits the call graph
+column in half and opens the terminal below the graph. The editor keeps its
+size. Use **Ctrl+k** to move up to the graph and **Ctrl+j** to return.
+Press **Ctrl+/** in the terminal to hide it and give the graph its full
+height again. **F6** restores the split after fullscreen. Without a graph
+or enough room to split, the terminal opens as a float. **Space f t** and
+**Space f T** keep their usual layout.
+
+When running Neovim inside another Neovim terminal, **Ctrl+/** still
+controls the outer terminal. Use **Space t t** in the inner editor or
+call graph to open its own terminal. It floats or splits below the graph
+just like **Ctrl+/**. To hide it, click back into the inner editor or
+graph and press **Space t t** again. Shell input stays unchanged.
 
 A new terminal starts in Bash. Hiding it preserves its shell and any attached
 session. Reopening with Ctrl+/ selects window 1 in that terminal's attached

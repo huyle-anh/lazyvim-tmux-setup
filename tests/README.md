@@ -127,6 +127,10 @@ Editor isolation regression coverage:
   and checks that the outer Neovim remains in terminal-input mode. The test
   requires Vim, tmux, Neovim and a Snacks checkout; `SNACKS_TEST_DIR` can override
   the default checkout path under the current user's Neovim data directory.
+- Nested Neovim checks send Space t t through an outer Snacks terminal
+  and tmux. They verify inner terminal hide/show, call graph docking with a
+  synthetic model, unchanged shell channels and editor size, and Ctrl+/
+  controlling the outer terminal before and after the inner editor exits.
 
 Prefix integration checks include double-backtick window switching across three
 windows, session isolation, Tab session switching and prefix + Esc sending a
@@ -138,6 +142,9 @@ verifies window switching and unchanged pane PIDs.
 F6 fullscreen checks use real Neovim windows and tmux: resize/restore, resizing
 the editor while fullscreen, Ctrl+/ hide/show retention, unchanged terminal
 channel/session, independent terminal geometry and bottom-split restoration.
+Call graph checks cover new and reused terminals below the graph, unchanged
+editor dimensions, manual resizing, tab isolation and closing the graph
+while the terminal is fullscreen.
 Ctrl+/ reopening selects window 1 only in the attached terminal's session;
 hiding keeps its current window, unrelated sessions remain unchanged, missing
 window 1 is tolerated and a detached shell is never attached automatically.

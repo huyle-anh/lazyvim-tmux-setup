@@ -74,25 +74,42 @@ local function select_tmux_window_one(terminal)
   )
 end
 
-local function open_inner_tmux(cwd)
+local function open_inner_tmux(options)
+  options = options or {}
   local cmd = { vim.fn.expand("~/.local/bin/lazyvim-tmux") }
-  local opts = { cwd = cwd or vim.fn.getcwd() }
-  Snacks.terminal.focus(cmd, opts)
-  -- focus() need not return the terminal when showing an existing window.
-  opts.create = false
-  select_tmux_window_one(Snacks.terminal.get(cmd, opts))
+  local opts = { cwd = options.cwd or vim.fn.getcwd(), win = { dock_callgraph = options.dock } }
+  local terminal, created = Snacks.terminal.get(cmd, opts)
+  -- Snacks reuses the original window options when reopening a hidden shell.
+  if terminal and not created then
+    if vim.api.nvim_get_current_buf() == terminal.buf or (options.toggle and terminal:on_current_tab()) then
+      terminal:hide()
+      return
+    end
+    if not terminal:win_valid() then
+      terminal.opts.dock_callgraph = options.dock
+    end
+    terminal:show():focus()
+  end
+  select_tmux_window_one(terminal)
 end
 
 for _, key in ipairs({ "<C-/>", "<C-_>" }) do
-  vim.keymap.set({ "n", "t" }, key, open_inner_tmux, {
+  vim.keymap.set({ "n", "t" }, key, function()
+    open_inner_tmux({ dock = true })
+  end, {
     desc = "Terminal (tmux: backtick)",
   })
 end
+
+-- Normal mode reaches the nested editor without intercepting shell input.
+vim.keymap.set("n", "<leader>tt", function()
+  open_inner_tmux({ dock = true, toggle = true })
+end, { desc = "Toggle terminal in this editor" })
 
 -- Use the same isolated shell for the other standard terminal entry points.
 vim.keymap.set("n", "<leader>fT", function()
   open_inner_tmux()
 end, { desc = "Terminal (cwd)" })
 vim.keymap.set("n", "<leader>ft", function()
-  open_inner_tmux(LazyVim.root())
+  open_inner_tmux({ cwd = LazyVim.root() })
 end, { desc = "Terminal (Root Dir)" })

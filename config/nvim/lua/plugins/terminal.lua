@@ -1,27 +1,55 @@
 -- Keep editor keys inside the terminal rather than changing the outer mode.
-local geometry = setmetatable({}, { __mode = "k" })
+local fullscreen = setmetatable({}, { __mode = "k" })
+local undocked = setmetatable({}, { __mode = "k" })
 local fields = {
   "position", "relative", "win", "width", "height", "row", "col", "anchor", "border",
   "min_width", "max_width", "min_height", "max_height",
 }
+
+local function copy_geometry(source, target)
+  for _, field in ipairs(fields) do
+    target[field] = vim.deepcopy(source[field])
+  end
+end
+
+-- Snacks calls on_buf before each show, including when reusing a hidden job.
+local function place_terminal(win)
+  local opts = win.opts
+  local saved = undocked[win]
+  if fullscreen[win] or (not saved and not opts.dock_callgraph) then
+    return
+  end
+  local tree = opts.dock_callgraph and package.loaded["callgraph-tree"]
+  local graph = tree and tree.get()
+  if graph and vim.api.nvim_win_get_height(graph.win) >= 2 * math.max(1, vim.o.winminheight) + 1 then
+    if not saved then
+      undocked[win] = {}
+      copy_geometry(opts, undocked[win])
+    end
+    if opts.win ~= graph.win then
+      opts.height = 0.5
+    end
+    opts.position, opts.relative, opts.win = "bottom", "win", graph.win
+    opts.border = "none"
+  elseif saved then
+    copy_geometry(saved, opts)
+    undocked[win] = nil
+  end
+end
 
 local function toggle_fullscreen(win)
   if not win:valid() then
     return
   end
   local floating = win:is_floating()
-  local previous = geometry[win]
+  local previous = fullscreen[win]
   if previous then
-    for _, field in ipairs(fields) do
-      win.opts[field] = previous[field]
-    end
+    copy_geometry(previous, win.opts)
     win.opts.wo.winbar = previous.winbar
-    geometry[win] = nil
+    fullscreen[win] = nil
   else
     previous = { winbar = vim.wo[win.win].winbar }
-    for _, field in ipairs(fields) do
-      previous[field] = vim.deepcopy(win.opts[field])
-    end
+    copy_geometry(win.opts, previous)
     local config = vim.api.nvim_win_get_config(win.win)
     previous.width = config.width
     previous.height = config.height
@@ -29,7 +57,7 @@ local function toggle_fullscreen(win)
       previous.row, previous.col = config.row, config.col
       previous.anchor = config.anchor
     end
-    geometry[win] = previous
+    fullscreen[win] = previous
     win.opts.position = "float"
     win.opts.relative = "editor"
     win.opts.win = nil
@@ -56,6 +84,7 @@ return {
     opts = {
       terminal = {
         win = {
+          on_buf = place_terminal,
           keys = {
             term_normal = false,
             fullscreen = {
