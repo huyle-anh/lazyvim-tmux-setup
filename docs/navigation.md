@@ -1,0 +1,177 @@
+[← README](../README.md)
+
+# Code navigation
+
+[Call graph](#call-graph) · [Follow](#follow-the-cursor) ·
+[Macro values](#macro-values) · [Zephyr Devicetree](#zephyr-devicetree)
+
+## Call graph
+
+Place the cursor on a function name in Normal mode. Choose a view based on
+what you want to find.
+
+| Keys or command | Result |
+|---|---|
+| `Space c g` or `:CallGraphView` | Show callers and callees in a reusable right pane |
+| `g a i` | Pick an incoming call site with Snacks |
+| `g a o` | Pick an outgoing callee definition with Snacks |
+| `:CallGraphView incoming` | Show callers only |
+| `:CallGraphView outgoing` | Show callees only |
+
+The tree uses Neovim's language server (clangd for C/C++). It works over SSH
+and tmux without image support or generated graph files. Opening another
+symbol reuses the pane in the current tab. You can also
+[open a terminal below it](terminal.md#work-beside-the-call-graph).
+
+### Read a row
+
+Move between rows to preview the highlighted source location in the editor.
+Press **Enter** to open that exact location.
+
+| Row | Preview and Enter |
+|---|---|
+| Incoming | The call or reference site in the caller, marked `call` |
+| Outgoing | The callee definition, marked `def`. Use `gs` to see where the parent calls it |
+| Section header | Enter expands or collapses the section |
+
+Incoming calls have one row per distinct site, even at different columns on
+the same line. An ordinal such as `(2/2)` identifies repeated sites. If the
+server supplies no site, the tree falls back to the symbol location.
+Narrow panes keep the line number and shorten the name.
+
+A row marked `[variable]` can be a reference from a callback registration.
+For example, Zephyr's `SYS_INIT` creates an initializer with a function pointer.
+
+### Navigate the pane
+
+| Keys | Action |
+|---|---|
+| `Tab` / `Shift+Tab` | Move between actionable rows |
+| `l` / Right | Expand a branch or follow a reference |
+| `h` / Left | Collapse a branch or move to its parent |
+| `gd` | Open the selected definition |
+| `gs` | Choose a call site for the selected relation |
+| `K` | Show full paths, sites and request details |
+| `Ctrl+w p` | Switch back to the previous window |
+| `f` | Pin the current view or resume Follow |
+| `r` | Clear cached results and refresh the current symbol |
+| `q` | Close the tree and undo an unconfirmed preview |
+
+Closing the tree keeps navigation confirmed with Enter, `gd` or `gs`.
+Rapid movement skips intermediate previews. A preview never reopens a closed
+editor pane, but explicit navigation can.
+
+### Understand branch markers
+
+| Marker | Meaning and next step |
+|---|---|
+| `[+]` | Children have not loaded. Press `l` to request them |
+| `[loading]` | The request is pending |
+| `[no results]` | The current index returned nothing. Retry with `r` after indexing |
+| `[retry]` | The request failed. Press `l` to retry |
+| `[unsupported]` | The language server lacks this direction |
+| `[cycle]` / `[shared]` / `↖` | Recursion or an earlier occurrence. Press `l` to follow it |
+| `[limit]` | The tree reached its budget. Open a smaller tree at the branch of interest |
+
+Only the first level loads initially. Each tree allows 40 symbols and 120
+relations, with two concurrent requests and a 10-second timeout per request.
+Use `:CallGraphCancel` to stop pending work and expand a branch to resume.
+Cached branches and resizing require no new hierarchy requests.
+
+If files have changed, the tree blocks stale jumps until a successful
+refresh. Press **r** to reload the first level after editing or indexing.
+
+## Follow the cursor
+
+New panes start with **Follow ON**. Click a symbol or move the cursor in
+Normal mode and pause for 250 ms. Inside function `A`, consider `B(arg)`.
+
+| Cursor position | Pane content |
+|---|---|
+| Name `B` | Call tree for B if the language server resolves the call |
+| Recognized variable or macro `arg` | Static symbol details |
+| Parentheses or blank space inside A | Call tree for A |
+| Outside a function with no recognized symbol | Previous view |
+
+Follow requires document symbols and call hierarchy. Symbol details require
+hover support. Previewing a row preserves the tree root. Press **f** to pin
+the pane while reading a different part of the file.
+
+Follow caches symbols for up to eight buffers and up to 32 value results
+by occurrence. It checks source and definition changes before reuse.
+Moving to another function cancels pending work. Follow resumes on returning
+to Normal mode or when an LSP attaches. Temporary empty replies and failed
+requests receive up to two retries.
+
+## Macro values
+
+Press **Space c g** on a macro, constant, enum member or variable. For C/C++,
+clangd can show its type, initializer, definition, expansion or evaluated
+value. These are static details. For a macro with arguments, select a use
+to see its expansion with those arguments.
+
+Press **Enter** or **gd** to open the definition. Choose a location if several
+are available. If there is no definition, the selected occurrence remains
+the source target.
+
+### Zephyr CONFIG options
+
+| Display | Interpretation |
+|---|---|
+| `VALUE` | clangd's value or a literal from the macro definition, including decimal or hex |
+| `KCONFIG` and `BUILD` | Saved setting and the path to its build configuration |
+| `Not set (n)` | The build explicitly disables the option |
+| `Unavailable` | No value was found. A numeric zero appears as `0` |
+
+When hover returns no information for `CONFIG_*`, the pane resolves the
+nearest `compile_commands.json` and looks for `zephyr/.config` beside it.
+If a setting looks wrong, check which build the symlink points to.
+
+## Zephyr Devicetree
+
+In C/C++, place the cursor on an expression such as `DT_NODELABEL(uart0)`
+or `DT_PROP(DT_NODELABEL(uart0), current_speed)` and press **Space d t**.
+
+| Available files | Result |
+|---|---|
+| `zephyr.dts` and `devicetree_generated.h` | Opens the generated node or property. A `west build --cmake-only` configuration is sufficient |
+| Source files only | Lists candidate declarations and overrides in `.dts`, `.dtsi` and `.overlay` files |
+
+Source candidates require selection, even when only one matches. Board
+selection, overlay order and instance numbers remain unresolved. The search
+covers the project plus `dts/` and `boards/` under `ZEPHYR_BASE`. It also
+recognizes a conventional `<west-workspace>/zephyr` checkout through `.west`.
+
+### Choose a build
+
+The helper checks the following locations in order.
+
+1. The directory set in `vim.g.zephyr_build_dir`.
+2. A suitable `compile_commands.json` symlink.
+3. Background discovery in the project, including hidden and ignored
+   directories of any name. Choose a build if several match.
+
+To select a build explicitly, point to the directory containing `zephyr/`.
+Use an absolute path or a path relative to the project root.
+
+```vim
+:lua vim.g.zephyr_build_dir = "build"
+```
+
+The selection lasts for the session. To return to discovery, clear the
+setting, check the symlink and refresh before pressing **Space d t** again.
+
+```vim
+:lua vim.g.zephyr_build_dir = nil
+:ZephyrDtsRefresh
+```
+
+Refresh also clears cached indexes. Rebuilds and buffer edits invalidate
+affected entries. Empty discovery results expire after two seconds.
+Searches run on demand and discard results if the source context changes.
+
+## Maintenance
+
+The [Snacks spec](../config/nvim/lua/plugins/snacks.lua) and
+[plugin lockfile](../config/nvim/lazy-lock.json) pin v2.32.0 for `gai`
+and `gao`. Test both mappings before updating the pins together.
