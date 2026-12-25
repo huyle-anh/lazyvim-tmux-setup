@@ -377,7 +377,7 @@ local function open_target(request, path, line, signature)
   local buf = vim.fn.bufnr(path)
   local loaded = buf ~= -1 and vim.api.nvim_buf_is_loaded(buf)
   if not loaded and vim.fn.filereadable(path) ~= 1 then
-    notify("Search result no longer exists; press Space d t to search again.", vim.log.levels.WARN)
+    notify("Search result no longer exists; press Space z d to search again.", vim.log.levels.WARN)
     return
   end
   vim.cmd.edit(vim.fn.fnameescape(path))
@@ -389,7 +389,7 @@ local function open_target(request, path, line, signature)
     vim.b.zephyr_dts_signature = signature
   end
   if line > vim.api.nvim_buf_line_count(0) then
-    notify("Search result changed; press Space d t to search again.", vim.log.levels.WARN)
+    notify("Search result changed; press Space z d to search again.", vim.log.levels.WARN)
     return
   end
   vim.api.nvim_win_set_cursor(0, { line, 0 })
@@ -459,7 +459,7 @@ local function jump_build(request, build)
       return fingerprint(data.header), fingerprint(data.dts)
     end)
     if not stable or header_sig ~= data.header_sig or dts_sig ~= data.dts_sig then
-      notify("Build data changed during selection; press Space d t again.", vim.log.levels.WARN)
+      notify("Build data changed during selection; press Space z d again.", vim.log.levels.WARN)
       return
     end
     local path = (defines[node .. "_PATH"] or ""):match('^"([^"]+)"')
@@ -772,7 +772,7 @@ function M.jump()
   discover(request)
 end
 
--- The inspector reads the same snapshot as Space d t, without moving the cursor.
+-- The inspector reads the same snapshot as Space z d, without moving the cursor.
 M.mask, M.arguments, M.parse_node = mask, arguments, parse_node
 M.expressions, M.property_macros = expressions, property_macros
 
@@ -810,7 +810,7 @@ end
 function M.refresh()
   cancel()
   projects, buffers, builds = {}, {}, {}
-  notify("Devicetree caches cleared; press Space d t to search/select again.")
+  notify("Devicetree caches cleared; press Space z d to search/select again.")
 end
 
 return M

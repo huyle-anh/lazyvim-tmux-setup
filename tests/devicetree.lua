@@ -451,7 +451,23 @@ end
 local function startup()
   local spec = dofile(repo .. "/config/nvim/lua/plugins/zephyr-dts-jump.lua")
   spec[1].init()
-  assert(spec[1].keys[1][1] == "<leader>dt")
+  local function mappings(dap)
+    LazyVim = {
+      has = function(plugin)
+        return plugin == "nvim-dap" and dap
+      end,
+    }
+    local keys = {}
+    spec[1].keys(nil, keys)
+    local result = {}
+    for _, key in ipairs(keys) do
+      result[key[1]] = key[2]
+    end
+    return result
+  end
+  local plain, debug = mappings(false), mappings(true)
+  assert(plain["<leader>zd"] and plain["<leader>zd"] == plain["<leader>dt"])
+  assert(debug["<leader>zd"] and debug["<leader>zb"] and not debug["<leader>dt"])
   assert(vim.fn.exists(":ZephyrDtsRefresh") == 2)
   assert(not package.loaded["zephyr-devicetree"], "Module was loaded during startup")
   local system = vim.system

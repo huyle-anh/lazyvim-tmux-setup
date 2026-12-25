@@ -555,7 +555,7 @@ local function candidates(model, ctx, info, entry, update)
       end
       group(rows, "SOURCE CANDIDATES", items)
       if #items == 20 then
-        add(rows, "Showing up to 20 matches. Use Space d t for all.")
+        add(rows, "Showing up to 20 matches. Use Space z d for all.")
       end
       update(rows)
     end)

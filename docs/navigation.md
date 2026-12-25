@@ -207,8 +207,10 @@ Conditional compilation and custom macro wrappers can limit resolution.
 
 ### Jump to a node
 
+`Space d t` remains an alias for `Space z d` when `nvim-dap` is absent.
+
 In C/C++, place the cursor on an expression such as `DT_NODELABEL(uart0)`
-or `DT_PROP(DT_NODELABEL(uart0), current_speed)` and press **Space d t**.
+or `DT_PROP(DT_NODELABEL(uart0), current_speed)` and press **Space z d**.
 
 | Available files | Result |
 |---|---|
@@ -233,7 +235,7 @@ Selecting a different build creates or updates the project's
 This selection persists across sessions. The picker leaves regular files
 untouched. Clear any manual `vim.g.zephyr_build_dir` override first.
 
-For **Space d t** alone, the helper checks the following locations in order.
+For **Space z d** alone, the helper checks the following locations in order.
 
 1. The directory set in `vim.g.zephyr_build_dir`.
 2. A suitable `compile_commands.json` symlink.
@@ -248,7 +250,7 @@ Use an absolute path or a path relative to the project root.
 ```
 
 The manual override lasts for the session. To return to discovery, clear the
-setting, check the symlink and refresh before pressing **Space d t** again.
+setting, check the symlink and refresh before pressing **Space z d** again.
 
 ```vim
 :lua vim.g.zephyr_build_dir = nil

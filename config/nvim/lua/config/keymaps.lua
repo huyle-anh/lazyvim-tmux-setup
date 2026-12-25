@@ -17,20 +17,15 @@ vim.api.nvim_create_user_command("CallGraphCancel", function()
     viewer.cancel()
   end
 end, {})
-vim.keymap.set("n", "<leader>cg", "<cmd>CallGraphView<cr>", { desc = "Call Graph (ASCII)" })
+vim.keymap.set("n", "<leader>cg", "<cmd>CallGraphView<cr>", { desc = "Call Graph & Symbol Inspector" })
 
--- gc incoming calls
---vim.keymap.set("n", "gc", vim.lsp.buf.incoming_calls, {
---	desc = "Incoming Calls",
---})
 vim.keymap.set("n", "<leader>gc", function()
   vim.cmd("Trouble lsp_incoming_calls toggle focus=true")
 end, {
-  desc = "Incoming Calls",
+  desc = "Incoming calls (Trouble)",
 })
--- space gD
 vim.keymap.set("n", "<leader>gD", "<cmd>Gitsigns diffthis<cr>", {
-  desc = "Git Diff Current File",
+  desc = "Diff current file (Gitsigns)",
 })
 
 -- enter on lazyvim terminal
@@ -97,7 +92,7 @@ for _, key in ipairs({ "<C-/>", "<C-_>" }) do
   vim.keymap.set({ "n", "t" }, key, function()
     open_inner_tmux({ dock = true })
   end, {
-    desc = "Terminal (tmux: backtick)",
+    desc = "Show or hide outer terminal",
   })
 end
 
