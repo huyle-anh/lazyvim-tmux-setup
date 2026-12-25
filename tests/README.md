@@ -48,7 +48,9 @@ The tests check blank filler rows, pane colors after a theme change and
 restoration of the editor's window options when Diffview closes.
 The PR/MR test redirects GitHub and GitLab remotes to a local fixture,
 checks all three comparisons, and simulates an authentication prompt
-to exercise the terminal retry without credentials.
+to exercise the terminal retry without credentials. It also checks
+in-place refresh after new commits, a forced ref rewind, an unchanged
+head and a failed fetch, plus file selection and keymap restoration.
 A real rebase conflict checks the three revisions above the file panel
 and editable result, resizing, switching between conflicted and ordinary
 files and keeping the index unmerged after saving. Space h toggles the

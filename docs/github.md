@@ -144,6 +144,18 @@ If Git requests credentials, a terminal opens for one interactive retry.
 Custom SSH commands use the terminal directly. Enter credentials only
 at Git or SSH prompts. Press `Ctrl+C` to interrupt the terminal fetch.
 
+#### Refresh an open comparison
+
+Press **R** in Normal mode in FILES or either code pane to fetch the
+same request again. Diffview reuses the tab and comparison mode, and
+keeps the current file selected if it still appears in the diff.
+A notification shows the old and new commit IDs or confirms that the
+request is up to date. If fetching fails, the previous diff stays open.
+
+Refresh is manual. In a `Space g m` comparison, `R` replaces the usual
+Replace-mode shortcut in code panes. Other Diffview tabs keep their
+usual mappings.
+
 ### Check out a PR with Octo
 
 Open the PR in Octo and run `:Octo pr checkout`. Fetch the PR's actual

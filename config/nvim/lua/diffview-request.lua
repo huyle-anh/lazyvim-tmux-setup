@@ -156,7 +156,79 @@ end
 
 local modes = { "Working tree", "HEAD", "Merge base" }
 
-local function fetch(root, remote, id, mode)
+local function bind_refresh(view, refresh)
+  if view.request_refresh then
+    return
+  end
+  view.request_refresh = refresh
+  vim.keymap.set("n", "R", refresh, { buffer = view.panel.bufid, desc = "Refresh PR/MR" })
+  -- Working-tree buffers are shared with the editor. Restore only our own
+  -- mapping and avoid reattaching Diffview's other navigation keys.
+  local saved = {}
+  local function restore()
+    for buf, mapping in pairs(saved) do
+      if api.nvim_buf_is_loaded(buf) then
+        api.nvim_buf_call(buf, function()
+          if vim.fn.maparg("R", "n", false, true).callback == refresh then
+            vim.keymap.del("n", "R", { buffer = buf })
+            if mapping.buffer == 1 then
+              vim.fn.mapset("n", false, mapping)
+            end
+          end
+        end)
+      end
+    end
+    saved = {}
+  end
+  local function attach()
+    restore()
+    for _, file in ipairs(view.cur_layout:files()) do
+      local buf = file.bufnr
+      if buf and api.nvim_buf_is_loaded(buf) and not saved[buf] then
+        saved[buf] = api.nvim_buf_call(buf, function()
+          return vim.fn.maparg("R", "n", false, true)
+        end)
+        vim.keymap.set("n", "R", refresh, { buffer = buf, desc = "Refresh PR/MR" })
+      end
+    end
+  end
+  for _, event in ipairs({ "file_open_pre", "tab_leave", "view_closed" }) do
+    view.emitter:on(event, restore)
+  end
+  view.emitter:on("files_updated", function()
+    if not view.panel.cur_file then
+      restore()
+    end
+  end)
+  view.emitter:on("file_open_post", attach)
+  if view.panel.cur_file then
+    attach()
+  end
+end
+
+local function refresh_view(view, mode, label)
+  -- Git resolves the symbolic request ref only when parsing the revisions.
+  -- Keep the same comparison scope and let Diffview reconcile file entries.
+  local left, right = view.adapter:parse_revs(view.rev_arg, {})
+  if not (left and right) then
+    return fail("Fetched " .. label .. " but could not resolve the comparison.")
+  end
+  local working = mode == modes[1]
+  local previous = (working and view.left or view.right).commit
+  local latest = (working and left or right).commit
+  view.left, view.right = left, right
+  view:update_files(function(err)
+    if err then
+      return fail("Fetched " .. label .. " but could not update the view. Retry with R.")
+    end
+    if previous == latest then
+      return notify(label .. " is already up to date.")
+    end
+    notify(("%s updated: %s → %s"):format(label, previous:sub(1, 7), latest:sub(1, 7)))
+  end)
+end
+
+local function fetch(root, remote, id, mode, view)
   if active then
     return notify("A PR/MR fetch is already running.")
   end
@@ -188,10 +260,25 @@ local function fetch(root, remote, id, mode)
       return fail("Could not fetch " .. label .. ". Check access and authentication.")
     end
     local rev = ({ [modes[1]] = ref, [modes[2]] = "HEAD.." .. ref, [modes[3]] = "HEAD..." .. ref })[mode]
-    if tab ~= api.nvim_get_current_tabpage() then
+    if not view and tab ~= api.nvim_get_current_tabpage() then
       return notify("Fetched " .. label .. ". Open in the original repository with :DiffviewOpen " .. rev)
     end
+    local lib = require("diffview.lib")
+    if view then
+      if lib.get_current_view() ~= view or view.rev_arg ~= rev then
+        return notify("Fetched " .. label .. ". Return to the original comparison and press R to refresh.")
+      end
+      return refresh_view(view, mode, label)
+    end
     require("diffview").open({ "-C" .. root, rev })
+    local opened = lib.get_current_view()
+    if opened and opened.rev_arg == rev then
+      bind_refresh(opened, function()
+        if lib.get_current_view() == opened and opened.rev_arg == rev then
+          fetch(root, remote, id, mode, opened)
+        end
+      end)
+    end
   end
   active = true
   notify("Fetching " .. label .. "...")

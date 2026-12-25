@@ -32,6 +32,10 @@ local ok, message = xpcall(function()
   commit("base")
   git("switch", "-qc", "feature")
   local head = commit("request")
+  vim.fn.writefile({ "added" }, root .. "/added.txt")
+  git("add", "added.txt")
+  local updated = commit("updated")
+
   git("update-ref", "refs/pull/23/head", head)
   git("update-ref", "refs/merge-requests/45/head", head)
   git("switch", "-q", "main")
@@ -49,9 +53,11 @@ local ok, message = xpcall(function()
   vim.cmd("cd " .. vim.fn.fnameescape(root))
   vim.cmd("edit notes.txt")
   local input, choice, mode, errors
+  local notice
   local notify = vim.notify
   vim.notify = function(text, level, opts)
     if opts and opts.title == "Diffview" then
+      notice = text
       if level == vim.log.levels.ERROR then
         errors = text
       end
@@ -79,7 +85,7 @@ local ok, message = xpcall(function()
   local function current()
     return package.loaded["diffview.lib"] and require("diffview.lib").get_current_view()
   end
-  local function open(value, name, index, left, right)
+  local function open(value, name, index, left, right, check)
     input, choice, mode, errors = value, name, index, nil
     if not package.loaded["diffview-request"] then
       api.nvim_feedkeys(" gm", "mx", false)
@@ -99,14 +105,28 @@ local ok, message = xpcall(function()
       return
     end
     assert(not errors, errors)
+    if current().panel.cur_file.path ~= "notes.txt" then
+      current():set_file_by_path("notes.txt", false, true)
+      assert(vim.wait(2000, function()
+        local l = current().cur_layout
+        return l.b.file.path == "notes.txt" and l.b:is_file_open() and l.a:is_file_open()
+      end, 10))
+    end
     local l = current().cur_layout
     local function first(win)
       return api.nvim_buf_get_lines(win.file.bufnr, 0, 1, false)[1]
     end
     assert(first(l.a) == left and first(l.b) == right, first(l.a) .. " -> " .. first(l.b))
+    if check then
+      check(current(), first)
+    end
     vim.cmd("DiffviewClose")
   end
+  local before_keys = vim.fn.maparg("]q", "n", false, true)
+  local before_r = vim.fn.maparg("R", "n", false, true)
   open("23", "upstream", 1, "request", "working")
+  assert(vim.deep_equal(before_keys, vim.fn.maparg("]q", "n", false, true)), "Leaked navigation")
+  assert(vim.deep_equal(before_r, vim.fn.maparg("R", "n", false, true)), "Leaked refresh")
   assert(git("rev-parse", "refs/lazyvim/pr/upstream/23") == head)
   open("https://gitlab.com/team/sub/project/-/merge_requests/45/diffs?view=diffs", nil, 2, "local", "request")
   assert(git("rev-parse", "refs/lazyvim/mr/origin/45") == head)
@@ -115,6 +135,77 @@ local ok, message = xpcall(function()
   open("https://github.com/unrelated/repo/pull/23", nil, 1, "No matching")
   open("23 --all", nil, 1, "positive ID")
   open("!45", nil, 2, "local", "request")
+  local function refresh(view, win, expected)
+    notice, errors = nil, nil
+    api.nvim_set_current_win(win)
+    assert(vim.fn.maparg("R", "n") ~= "", "Missing refresh mapping")
+    api.nvim_feedkeys("R", "mx", false)
+    assert(
+      vim.wait(2500, function()
+        return notice and notice:find(expected, 1, true)
+      end, 10),
+      notice or "Refresh timed out"
+    )
+    assert(current() == view)
+  end
+  -- Use the same source buffer in the review and the original tab.
+  local original = function()
+    error("unexpected local R")
+  end
+  vim.keymap.set("n", "R", original, { buffer = 0 })
+  open("#23", nil, 1, "request", "working", function(view, first)
+    vim.cmd("tabprevious")
+    assert(vim.fn.maparg("R", "n", false, true).callback == original, "R leaked on tab leave")
+    api.nvim_set_current_tabpage(view.tabpage)
+    assert(
+      vim.wait(2000, function()
+        return api.nvim_win_call(view.cur_layout.b.id, function()
+          return vim.fn.maparg("R", "n", false, true).callback == view.request_refresh
+        end)
+      end, 10),
+      "R not restored in review"
+    )
+    refresh(view, view.panel.winid, "already up to date")
+    git("update-ref", "refs/pull/23/head", updated)
+    refresh(view, view.cur_layout.b.id, head:sub(1, 7) .. " → " .. updated:sub(1, 7))
+    assert(
+      vim.wait(2500, function()
+        return view.cur_layout.a:is_file_open() and first(view.cur_layout.a) == "updated"
+      end, 10),
+      "Stale working tree comparison"
+    )
+    assert(first(view.cur_layout.b) == "working")
+    git("update-ref", "-d", "refs/pull/23/head")
+    refresh(view, view.cur_layout.a.id, "Request not found")
+    assert(first(view.cur_layout.a) == "updated")
+    git("update-ref", "refs/pull/23/head", head)
+  end)
+  assert(vim.fn.maparg("R", "n", false, true).callback == original, "R was not restored")
+  assert(vim.deep_equal(before_keys, vim.fn.maparg("]q", "n", false, true)), "Diffview navigation leaked")
+  open("!45", nil, 2, "local", "request", function(view, first)
+    git("update-ref", "refs/merge-requests/45/head", updated)
+    refresh(view, view.cur_layout.a.id, "MR !45 from origin updated")
+    assert(
+      vim.wait(2500, function()
+        return view.cur_layout.b:is_file_open() and first(view.cur_layout.b) == "updated"
+      end, 10),
+      "Stale HEAD comparison"
+    )
+    assert(view.panel.cur_file.path == "notes.txt" and #view.files.working == 2)
+    assert(first(view.cur_layout.a) == "local")
+  end)
+  -- Rewind the remote head to simulate a force-push.
+  open("!45", nil, 3, "base", "updated", function(view, first)
+    git("update-ref", "refs/merge-requests/45/head", head)
+    refresh(view, view.panel.winid, "MR !45 from origin updated")
+    assert(
+      vim.wait(2500, function()
+        return view.cur_layout.b:is_file_open() and first(view.cur_layout.b) == "request"
+      end, 10),
+      "Stale merge base comparison"
+    )
+    assert(first(view.cur_layout.a) == "base")
+  end)
   remote("internal", "ssh://git@code.example.invalid:2222/team/project.git")
   open("45", "internal", 2, "local", "request")
   -- Simulate Git requesting a terminal. The PTY retry uses only the local fixture.
