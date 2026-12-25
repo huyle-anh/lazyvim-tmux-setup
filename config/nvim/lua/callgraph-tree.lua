@@ -240,14 +240,31 @@ function M.open(model, options)
       return row
     end
     add(
-      (model.info and "Symbol: " or "Current: ") .. label(model.root.item),
+      model.info and model.info.title or (model.info and "Symbol: " or "Current: ") .. label(model.root.item),
       { node = model.root, path = "root" },
       model.info and model.info.config_lines ~= nil
     )
     add(summary())
     local toggle_hint = view.follow and view.follow.enabled and "f pin" or "f enable Follow"
-    add(toggle_hint .. (model.info and " · Enter source · r refresh" or " · Enter open · h/l fold · q back"))
-    if model.info then
+    if model.info and model.info.rows then
+      add(toggle_hint .. " · Enter open · h/l fold · r refresh", nil, true)
+      add("")
+      local function render_items(items, path, parent)
+        for i, item in ipairs(items) do
+          local key = path .. "/" .. i
+          local entry = (item.children or item.location)
+              and { path = key, location = item.location, inspector = item, parent = parent }
+            or nil
+          local suffix = item.children and (item.expanded and " [-]" or " [+]") or ""
+          local row = add(item.text .. suffix, entry, true)
+          if item.expanded then
+            render_items(item.children, key, row)
+          end
+        end
+      end
+      render_items(model.info.rows, "root")
+    elseif model.info then
+      add(toggle_hint .. " · Enter source · r refresh")
       add("")
       if model.info.kind ~= "macro" then
         add("Static values/initializers; not live runtime values.", nil, true)
@@ -267,6 +284,8 @@ function M.open(model, options)
         add("")
         add("Definition unavailable; gd opens the selected occurrence.", nil, true)
       end
+    else
+      add(toggle_hint .. " · Enter open · h/l fold · q back")
     end
     for _, section in ipairs(model.sections) do
       add("")
@@ -443,6 +462,9 @@ function M.open(model, options)
   go_to_source = function()
     cancel_preview()
     local entry = selected() or (model.info and { node = model.root })
+    if entry and entry.inspector and entry.location then
+      return open_location(entry.location)
+    end
     if entry and entry.location then
       entry = { node = model.root }
     end
@@ -534,9 +556,12 @@ function M.open(model, options)
   end
   map("<CR>", function()
     local entry = selected()
-    if entry and entry.location then
+    if entry and entry.inspector and entry.inspector.children then
+      entry.inspector.expanded = not entry.inspector.expanded
+      render()
+    elseif entry and entry.location then
       open_location(entry.location)
-    elseif model.info then
+    elseif model.info and (not model.info.rows or (entry and entry.node)) then
       go_to_source()
     elseif entry and entry.node then
       cancel_preview()
@@ -620,7 +645,10 @@ function M.open(model, options)
     if not entry then
       return
     end
-    if not entry.reference and entry.branch and entry.branch.expanded then
+    if entry.inspector and entry.inspector.expanded then
+      entry.inspector.expanded = false
+      render()
+    elseif not entry.reference and entry.branch and entry.branch.expanded then
       entry.branch.expanded = false
       render()
     elseif entry.parent then
@@ -630,6 +658,15 @@ function M.open(model, options)
   map("h", collapse, "Collapse calls or go to parent")
   local function expand()
     local entry, row = selected()
+    if entry and entry.inspector and entry.inspector.children then
+      if not entry.inspector.expanded then
+        entry.inspector.expanded = true
+        render()
+      elseif #entry.inspector.children > 0 then
+        vim.api.nvim_win_set_cursor(win, { row + 1, 0 })
+      end
+      return
+    end
     if not entry or not entry.branch then
       return
     end

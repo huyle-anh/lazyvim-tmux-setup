@@ -67,6 +67,9 @@ Zephyr fixtures check CONFIG_ literals, explicitly disabled and missing options,
 and reloading the build settings after a change to zephyr/.config.
 The same pane also verifies Kconfig defaults, ranges, conditions, help,
 and jumps to the exact assignment and declaration lines.
+The Zephyr pane fixture checks device properties, board and binding links,
+driver candidates, registration priorities, Follow, refresh, disabled nodes,
+multiple instances and source lookup without a build.
 Real clangd checks Follow across definitions, macro invocations, constants,
 variables and the enclosing function, including position-specific caching,
 invalidation on edits, stable editor focus and Enter navigation.

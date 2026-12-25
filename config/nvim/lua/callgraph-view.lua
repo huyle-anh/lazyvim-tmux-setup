@@ -107,6 +107,10 @@ function Model:valid()
 end
 
 function Model:cancel()
+  if self.inspector_job then
+    self.inspector_job:kill(15)
+    self.inspector_job = nil
+  end
   self.generation = self.generation + 1
   if self.refreshing then
     self.refreshing, self.stale, self.status = false, true, "Refresh cancelled; press r to retry"
@@ -409,6 +413,19 @@ function Model:show_info(params, item, hover)
   )
 end
 
+function M.zephyr_token(line, first, name)
+  if name:match("^DT_") or name:match("^DEVICE_DT_") or name == "SYS_INIT" or name == "SYS_INIT_NAMED" then
+    return first, name
+  end
+  -- Also accept the label in DT_NODELABEL(uart0), without taking over C arguments.
+  if name ~= "" and not name:match("^CONFIG_") then
+    local pos, macro = line:sub(1, first):match("()%f[%w_](DT_[%w_]+)%s*%(%s*$")
+    if macro == "DT_NODELABEL" or macro == "DT_CHOSEN" or macro == "DT_ALIAS" then
+      return pos - 1, macro
+    end
+  end
+end
+
 function Model:prepare(params)
   -- Refresh may point at a renamed option. Only use the token at the actual LSP position.
   local pos = params.position
@@ -421,6 +438,13 @@ function Model:prepare(params)
   local left = line:sub(first + 1, col)
   local right = line:sub(col + 1):match("^[%w_]+")
   self.source_name = right and left .. right or ""
+  local ft = vim.bo[self.buf].filetype
+  if ft == "c" or ft == "cpp" then
+    local start, macro = M.zephyr_token(line, first, self.source_name)
+    if start and require("zephyr-inspector").inspect(self, params, start, macro) then
+      return
+    end
+  end
   if self.cached_info then
     local info = self.cached_info
     self.cached_info = nil
@@ -553,6 +577,9 @@ function Model:refresh()
   self:cancel()
   if self.view and self.view.follow then
     self.view.follow:clear_values()
+  end
+  if self.info and self.info.rows and self.info.kind == "macro" then
+    require("zephyr-devicetree").clear_snapshots()
   end
   if self.info and self.info.config_lines then
     require("zephyr-kconfig").clear()

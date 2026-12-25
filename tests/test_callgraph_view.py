@@ -46,7 +46,11 @@ class CallGraphViewTests(unittest.TestCase):
             self.assertIn('PASS: real clangd macro, constant and variable values share the call tree pane',
                           result.stdout + result.stderr)
 
-    def run_follow_case(self, case):
+    @unittest.skipUnless(shutil.which('rg'), 'ripgrep is required')
+    def test_zephyr_inspectors(self):
+        self.run_follow_case('zephyr', 'callgraph-zephyr.lua', 'PASS: Zephyr inspectors')
+
+    def run_follow_case(self, case, script='callgraph-follow.lua', expected=None):
         with tempfile.TemporaryDirectory(prefix='callgraph-follow-') as directory:
             root = Path(directory)
             env = {k: v for k, v in os.environ.items()
@@ -56,10 +60,10 @@ class CallGraphViewTests(unittest.TestCase):
                        CALLGRAPH_TEST_ROOT=str(REPO), CALLGRAPH_FIXTURE=directory,
                        CALLGRAPH_CASE=case)
             result = subprocess.run(['nvim', '--headless', '-u', 'NONE', '-i', 'NONE', '-n',
-                                     '-l', str(REPO / 'tests/callgraph-follow.lua')],
+                                     '-l', str(REPO / 'tests' / script)],
                                     env=env, capture_output=True, text=True, timeout=20)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn('PASS: call tree Follow ' + case, result.stdout + result.stderr)
+            self.assertIn(expected or 'PASS: call tree Follow ' + case, result.stdout + result.stderr)
 
     def test_follow_starts_enabled(self):
         self.run_follow_case('default')

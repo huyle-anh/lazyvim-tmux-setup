@@ -131,6 +131,15 @@ local function token_position(win, buf, encoding)
   local pos = { line = row, character = vim.lsp.util.character_offset(buf, row, first, encoding) }
   local ok, node = pcall(vim.treesitter.get_node, { bufnr = buf, pos = { row, col } })
   if ok and node and (vim.bo[buf].filetype == "c" or vim.bo[buf].filetype == "cpp") then
+    -- File-scope registration macros can look like declarations to Tree-sitter.
+    local token = line:sub(first + 1):match("^[%w_]+")
+    if
+      require("callgraph-view").zephyr_token(line, first, token)
+      and node:type() ~= "comment"
+      and node:type() ~= "string_content"
+    then
+      return pos, true
+    end
     if node:type() == "preproc_arg" then
       return pos, false
     end
@@ -224,7 +233,7 @@ function Follow:target(client, symbols, serial, win, buf, tick, enclosing_only)
     on_complete = function(result)
       if self.serial == serial then
         self.pending, self.attempt, self.attempt_model = nil, result and attempt or nil, result
-        if result and result.info and not result.info.fallback then
+        if result and result.info and not result.info.rows and not result.info.fallback then
           self:remember(attempt, result)
         elseif not result and token and item then
           self:target(client, symbols, serial, win, buf, tick, true)

@@ -50,7 +50,7 @@ and press slash. Uppercase letters matter.
 | Task | Keys |
 |---|---|
 | Find files / search text | `Space f f` / `Space s g` |
-| Show a call graph or inspect a macro | `Space c g` |
+| Show a call graph or [inspect Zephyr devices](docs/navigation.md#inspect-a-device) | `Space c g` |
 | Pick incoming call sites / outgoing definitions | `g a i` / `g a o` |
 | Jump to a Zephyr Devicetree node or property | `Space d t` |
 | [Select a Zephyr build](docs/navigation.md#choose-a-build) for clangd, Kconfig and Devicetree | `Space z b` |

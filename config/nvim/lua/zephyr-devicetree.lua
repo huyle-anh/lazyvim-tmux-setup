@@ -135,7 +135,7 @@ local function parse_node(text, compat)
     if driver == "DT_DRV_COMPAT" then
       driver = compat
     end
-    if not parts[1]:match("^[%w_]+$") then
+    if not driver or not driver:match("^[%w_]+$") or not parts[1]:match("^[%w_]+$") then
       return
     end
     return { instance = parts[1], compat = driver }
@@ -162,13 +162,14 @@ local property_macros = {
   DT_INST_PROP_BY_IDX = true,
 }
 
-local function expression_at_cursor(buf)
+local function expressions(buf)
   local tick = vim.api.nvim_buf_get_changedtick(buf)
   local entry = buffers[buf]
   if not entry or entry.tick ~= tick then
-    local text = mask(table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")):gsub("\\\n", " \n")
+    local raw = table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
+    local text = mask(raw):gsub("\\\n", " \n")
     local compat = ("\n" .. text):match("\n%s*#%s*define%s+DT_DRV_COMPAT%s+([%w_]+)")
-    entry = { tick = tick, length = #text, expressions = {} }
+    entry = { tick = tick, length = #text, expressions = {}, text = text, raw = raw, compat = compat }
     for first, name, after in text:gmatch("()(%f[%w_]DT_[%w_]+)%s*()") do
       -- Match at the offset instead of copying the entire remaining buffer.
       local body = text:match("^%b()", after)
@@ -197,6 +198,11 @@ local function expression_at_cursor(buf)
     remember(buffers, buf, entry, 8)
   end
   entry.used = uv.hrtime()
+  return entry
+end
+
+local function expression_at_cursor(buf)
+  local entry = expressions(buf)
   local cursor = vim.api.nvim_win_get_cursor(0)
   local line_start = vim.api.nvim_buf_get_offset(buf, cursor[1] - 1) + 1
   local offset = line_start + cursor[2]
@@ -259,8 +265,15 @@ local function build_data(build)
     entry.used = uv.hrtime()
     return entry
   end
-  local defines, nodes = {}, {}
+  local defines, nodes, bindings, id = {}, {}, {}, nil
   for _, line in ipairs(read_lines(header, header_buf)) do
+    if line:find("Node identifier:", 1, true) then
+      id = line:match("Node identifier:%s*([%w_]+)")
+    elseif id and line:match("^%s*%*/") then
+      id = nil
+    elseif id then
+      bindings[id] = line:match("^%s*%*%s+(.+%.yaml)%s*$") or bindings[id]
+    end
     local name, value = line:match("^#define%s+([%w_]+)%s+(.+)$")
     if name then
       defines[name] = value
@@ -268,20 +281,35 @@ local function build_data(build)
   end
   -- Mask once and index nodes and their direct properties in one pass.
   local stack = {}
-  for index, line in ipairs(vim.split(mask(table.concat(read_lines(dts, dts_buf), "\n")), "\n", { plain = true })) do
+  local raw = read_lines(dts, dts_buf)
+  local masked = vim.split(mask(table.concat(raw, "\n")), "\n", { plain = true })
+  for index, line in ipairs(masked) do
     local declaration = line:match("^%s*(.-)%s*{%s*$")
     if declaration then
       local name = vim.trim(declaration:gsub("[%w_]+%s*:%s*", ""))
       local parent = stack[#stack]
       local path = name == "/" and "/" or ((parent and parent.path ~= "/" and parent.path or "") .. "/" .. name)
-      local node = { path = path, line = index, properties = {} }
+      local node = { path = path, line = index, properties = {}, ordered = {} }
       nodes[path], stack[#stack + 1] = node, node
     elseif line:match("^%s*};") then
       stack[#stack] = nil
     elseif stack[#stack] then
       local property = line:match("^%s*([%w_,#%.+?%-]+)%s*[=;]")
       if property then
-        stack[#stack].properties[property:gsub("[^%w_]", "_")] = index
+        local node = stack[#stack]
+        node.properties[property:gsub("[^%w_]", "_")] = index
+        local stop = index
+        while stop < #raw and not masked[stop]:find(";", 1, true) and stop - index < 64 do
+          stop = stop + 1
+        end
+        local ending = masked[stop]:find(";", 1, true)
+        local value = "true"
+        if line:find("=", 1, true) then
+          local text = table.concat(raw, " ", index, stop)
+          value = ending and vim.trim(text:sub(line:find("=", 1, true) + 1, #text - #raw[stop] + ending - 1))
+            or "Unavailable"
+        end
+        node.ordered[#node.ordered + 1] = { name = property, value = value:gsub("%s+", " "), comment = raw[stop] }
       end
     end
   end
@@ -292,6 +320,8 @@ local function build_data(build)
     header_sig = header_sig,
     dts_sig = dts_sig,
     defines = defines,
+    bindings = bindings,
+    raw = raw,
     nodes = nodes,
     dts = dts,
     header = header,
@@ -366,6 +396,20 @@ local function open_target(request, path, line, signature)
   vim.cmd("normal! zz")
 end
 
+function M.instances(defines, compatibility)
+  local instances = {}
+  for name, node in pairs(defines) do
+    local index, compat = name:match("^DT_N_INST_(%d+)_(.+)$")
+    if index and compat == compatibility and defines[node .. "_STATUS_okay"] == "1" then
+      instances[#instances + 1] = { index = tonumber(index), node = node }
+    end
+  end
+  table.sort(instances, function(a, b)
+    return a.index < b.index
+  end)
+  return instances
+end
+
 local function jump_build(request, build)
   if not alive(request) then
     return
@@ -388,16 +432,7 @@ local function jump_build(request, build)
     elseif spec.instance:match("^%d+$") then
       done(defines["DT_N_INST_" .. spec.instance .. "_" .. spec.compat] or "")
     else
-      local instances = {}
-      for name, node in pairs(defines) do
-        local index, compat = name:match("^DT_N_INST_(%d+)_(.+)$")
-        if index and compat == spec.compat and defines[node .. "_STATUS_okay"] == "1" then
-          instances[#instances + 1] = { index = tonumber(index), node = node }
-        end
-      end
-      table.sort(instances, function(a, b)
-        return a.index < b.index
-      end)
+      local instances = M.instances(defines, spec.compat)
       if #instances == 0 then
         notify("No enabled instances found for " .. spec.compat, vim.log.levels.ERROR)
       elseif #instances == 1 then
@@ -485,8 +520,7 @@ local function source_roots(root)
   return roots
 end
 
-local function source_candidates(request)
-  local pattern = source_pattern(request.parsed.node)
+local function source_command(root, pattern)
   if not pattern then
     notify(
       "No build data; this expression cannot be resolved from source. Configure the board with --cmake-only.",
@@ -518,7 +552,15 @@ local function source_candidates(request)
     "--",
     pattern,
   }
-  vim.list_extend(command, source_roots(request.root))
+  vim.list_extend(command, source_roots(root))
+  return command
+end
+
+local function source_candidates(request)
+  local command = source_command(request.root, source_pattern(request.parsed.node))
+  if not command then
+    return
+  end
   run(request, command, function(result)
     if result.code ~= 0 and result.code ~= 1 then
       notify("Source search failed: " .. (result.stderr or ""), vim.log.levels.ERROR)
@@ -728,6 +770,41 @@ function M.jump()
     return
   end
   discover(request)
+end
+
+-- The inspector reads the same snapshot as Space d t, without moving the cursor.
+M.mask, M.arguments, M.parse_node = mask, arguments, parse_node
+M.expressions, M.property_macros = expressions, property_macros
+
+function M.inspector_build(buf, skip_tree)
+  local root = project_root(buf)
+  local setting = vim.g.zephyr_build_dir
+  local db = uv.fs_realpath(root .. "/compile_commands.json")
+  local build = db and vim.fs.dirname(db)
+  if (not build or not build_files(build)) and projects[root] and projects[root].selected then
+    build = projects[root].selected
+  end
+  if setting and setting ~= "" then
+    build = normalize(setting:sub(1, 1) == "/" and setting or vim.fs.joinpath(root, setting))
+  end
+  if not skip_tree and build and build_files(build) then
+    local ok, data = pcall(build_data, build)
+    if ok then
+      return root, build, data
+    end
+  end
+  return root, build
+end
+
+function M.candidate_command(root, spec)
+  local pattern = source_pattern(spec)
+  if pattern and vim.fn.executable("rg") == 1 then
+    return source_command(root, pattern)
+  end
+end
+
+function M.clear_snapshots()
+  buffers, builds = {}, {}
 end
 
 function M.refresh()

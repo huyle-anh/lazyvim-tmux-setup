@@ -144,6 +144,39 @@ in the pane to rebuild the index.
 
 ## Zephyr Devicetree
 
+### Inspect a device
+
+In C/C++, press **Space c g** on a macro or move there with Follow enabled.
+The same pane switches between functions, Kconfig, devices and initialization.
+
+| Cursor | Pane |
+|---|---|
+| `DT_NODELABEL(uart0)`, `DT_ALIAS(...)`, `DT_CHOSEN(...)` | Node, status, compatible strings, addresses and IRQs |
+| `DEVICE_DT_GET(...)`, `DT_DRV_INST(0)` | The referenced device and linked files |
+| `DT_PROP(..., current_speed)`, `DT_REG_ADDR(...)`, `DT_IRQN(...)` | Device with the requested property highlighted |
+| `DEVICE_DT_INST_DEFINE(...)`, `DEVICE_DT_DEFINE(...)` | Init function, level, priority, data, config, API and linked device when resolved |
+| `SYS_INIT(...)`, `SYS_INIT_NAMED(...)` | System init function, level and priority |
+
+Use **Tab** and **Shift-Tab** to move between links and sections. **Enter**
+opens a link in the editor or toggles a section. **l** expands and **h**
+collapses. **K** shows the link path. Press **f** to pin the pane and
+**r** to reload the build and driver index.
+
+Choose a build with **Space z b** for board-specific results. The pane
+reads addresses and IRQs from the generated header. **SOURCE** lists files
+identified by generated DTS comments, so earlier overrides can be absent.
+**BINDING** opens the YAML file. Without generated data, the pane lists
+up to 20 source candidates for supported expressions.
+
+The driver lookup runs in the background on first use. It checks C/C++
+files in the compilation database for a matching `DT_DRV_COMPAT` and
+registration. Expand **INITIALIZATION** for a unique match. Ambiguous
+matches appear as candidates. A foreach wrapper with several enabled
+instances lists each instance separately. These are static source matches.
+Conditional compilation and custom macro wrappers can limit resolution.
+
+### Jump to a node
+
 In C/C++, place the cursor on an expression such as `DT_NODELABEL(uart0)`
 or `DT_PROP(DT_NODELABEL(uart0), current_speed)` and press **Space d t**.
 
