@@ -76,10 +76,46 @@ account lacks access.
 | `Space g v` | Open working tree and staged changes |
 | `Space g V` / `Space g H` | Show file / repository history |
 | `Space g q` | Close the current Diffview tab |
+| `Space h` / `Space e` | Toggle / focus the file panel in Diffview and file history |
 | `Space g d` / `Space g D` | Open the Snacks diff picker / Gitsigns diff for this file |
 | `Tab` / `Shift+Tab` or `]q` / `[q` | Move between changed files |
 | `]c` / `[c` | Move between diff hunks |
 | `g?` | Show Diffview help |
+
+Diffview uses blank rows to align the two sides. Muted backgrounds mark
+added lines in green, removed lines in red and changed lines in blue.
+A brighter blue marks the changed text within a line. Syntax colors remain
+visible.
+
+### Resolve rebase conflicts
+
+When Git pauses a rebase, press **Space g v** and select a conflicted
+file. Conflicts use the four-way layout shown below.
+
+```text
++-----------------+-----------------+-----------------+
+| OURS            | BASE            | THEIRS          |
++-------------+---+-----------------+-----------------+
+| FILES       | MERGED                                |
++-------------+---------------------------------------+
+```
+
+During a rebase, **OURS** includes the new base and commits already
+replayed. **BASE** shows the original version used to compare both
+sides. **THEIRS** shows the commit being replayed. Edit **MERGED** at
+the bottom right. Press **Space h** to hide the 25-column file panel
+and use the full bottom row. Press it again to restore the panel.
+Ordinary diffs keep their full-height file panel.
+
+Use `]x` and `[x` to move between conflicts. In **MERGED**, press
+**Space c o** for ours or **Space c t** for theirs at the cursor. Edit
+by hand when both sides contribute to the result. Save with `:w` and
+close Diffview with **Space g q**.
+
+Saving leaves staging and rebase commands to you. In the terminal,
+run `git status` and stage each resolved file with `git add -- <path>`.
+Review `git diff --cached` and run `git rebase --continue` once all
+conflicts are resolved. Repeat if Git pauses on another commit.
 
 ### Inspect a PR locally
 

@@ -7,61 +7,39 @@
 -- Or remove existing autocmds by their group name (which is prefixed with `lazyvim_` for the defaults)
 -- e.g. vim.api.nvim_del_augroup_by_name("lazyvim_wrap_spell")
 local function set_diff_highlights()
-	vim.api.nvim_set_hl(0, "DiffAdd", {
-		fg = "#d5ffd9",
-		bg = "#1b512d",
-	})
+  vim.api.nvim_set_hl(0, "DiffAdd", {
+    fg = "#d5ffd9",
+    bg = "#1b512d",
+  })
 
-	vim.api.nvim_set_hl(0, "DiffDelete", {
-		fg = "#ffe5e8",
-		bg = "#7a3942",
-		bold = true,
-	})
+  vim.api.nvim_set_hl(0, "DiffDelete", {
+    fg = "#ffe5e8",
+    bg = "#7a3942",
+    bold = true,
+  })
 
-	vim.api.nvim_set_hl(0, "DiffChange", {
-		fg = "#fff4c2",
-		bg = "#4a3f16",
-	})
+  vim.api.nvim_set_hl(0, "DiffChange", {
+    fg = "#fff4c2",
+    bg = "#4a3f16",
+  })
 
-	vim.api.nvim_set_hl(0, "DiffText", {
-		fg = "#1a1a00",
-		bg = "#ffd75f",
-		bold = true,
-		underline = true,
-	})
+  vim.api.nvim_set_hl(0, "DiffText", {
+    fg = "#1a1a00",
+    bg = "#ffd75f",
+    bold = true,
+    underline = true,
+  })
 
-	vim.api.nvim_set_hl(0, "WinSeparator", {
-		fg = "#d7af5f",
-		bg = "NONE",
-		bold = true,
-	})
-
-	vim.api.nvim_set_hl(0, "DiffviewWinSeparator", {
-		fg = "#d7af5f",
-		bg = "NONE",
-		bold = true,
-	})
+  vim.api.nvim_set_hl(0, "WinSeparator", {
+    fg = "#d7af5f",
+    bg = "NONE",
+    bold = true,
+  })
 end
 
 vim.api.nvim_create_autocmd("ColorScheme", {
-	group = vim.api.nvim_create_augroup(
-	"CustomDiffHighlights",
-	{ clear = true }
-	),
-	callback = set_diff_highlights,
-})
-
-
-vim.api.nvim_create_autocmd({ "BufWinEnter", "WinEnter" }, {
-	group = vim.api.nvim_create_augroup(
-	"RefreshDiffHighlights",
-	{ clear = true }
-	),
-	callback = function()
-		if vim.wo.diff then
-			set_diff_highlights()
-		end
-	end,
+  group = vim.api.nvim_create_augroup("CustomDiffHighlights", { clear = true }),
+  callback = set_diff_highlights,
 })
 
 set_diff_highlights()

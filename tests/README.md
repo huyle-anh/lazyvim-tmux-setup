@@ -44,6 +44,12 @@ responses after closing or changing search. Each action requests one page.
 The same isolated integration also checks Diffview+: no startup load, existing
 Snacks keymaps, mini.icons, real Git working-tree and merge-base diffs, file
 history with spaces in its path, and preserving source buffers and local edits.
+The tests check blank filler rows, pane colors after a theme change and
+restoration of the editor's window options when Diffview closes.
+A real rebase conflict checks the three revisions above the file panel
+and editable result, resizing, switching between conflicted and ordinary
+files and keeping the index unmerged after saving. Space h toggles the
+file panel in diffs, conflicts and file history.
 It also checks Snacks incoming/outgoing calls with delayed and empty LSP
 responses, ensuring both request stages complete without leaving a pending finder.
 
