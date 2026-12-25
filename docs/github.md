@@ -29,7 +29,7 @@ Open Neovim inside the repository.
 | Type in the picker | Filter the items already loaded |
 | `Ctrl+l` | Append the next 100 items, preserving the filter |
 | `Ctrl+g` | Search GitHub, including unloaded, closed and merged items |
-| `Space g P` | Open Octo's own search |
+| `Space g P` / `Space g I` | Search pull requests / issues in Octo |
 
 If the picker shows `No matches in 100/3102`, try **Ctrl+g** before
 paging through every result. Use qualifiers such as `author:LOGIN`,
@@ -39,14 +39,34 @@ list. Cancel to keep the current results. GitHub search caps results at
 
 ## Review a pull request
 
-1. Select a PR with **Space g p** or open it directly with
-   `:Octo pr edit 123` or `:Octo https://github.com/owner/repo/pull/123`.
-2. Run `:Octo review` to see changed files and a two-sided diff.
-3. Use `]q` and `[q` to move between files. In the diff, press `\ c a`
-   to comment on a line or selected range, or `\ s a` to suggest a change.
-   Save each comment with `:w`.
-4. Run `:Octo review submit`. Use `Ctrl+A` to approve, `Ctrl+R` to request
-   changes or `Ctrl+M` to submit a comment.
+Select a PR with `Space g p` or run `:Octo pr edit 123`. Press `Space r`
+and pause to see the actions available in the current pane. In the original
+Octo bindings, `\` means the backslash key.
+
+| Where | Action | Shortcut | Original |
+|---|---|---|---|
+| PR page | Start or resume a review | `Space r s` | `\ v e` |
+| PR, diff or thread | Add comment | `Space r c` | `\ c a` |
+| Diff or thread | Suggest changes | `Space r a` | `\ s a` |
+| PR or thread | Reply | `Space r r` | `\ c r` |
+| PR or thread | Resolve / reopen | `Space r t` / `Space r T` | `\ r t` / `\ r T` |
+| Diff or file list | Toggle viewed | `Space r v` | `\ Space` |
+| Diff or file list | Open submission window | `Space r S` | `\ v s` |
+| Diff or file list | Toggle / focus files | `Space h` / `Space e` | `\ b` / `\ e` |
+| Diff, file list or thread | Close review tab | `Space g q` | `Ctrl+c` |
+
+Use `]q` / `[q` for changed files, `]u` / `[u` for unviewed files and
+`]t` / `[t` for threads in the diff. In the Octo file list, `R` redraws
+existing entries. Only `Space g m` comparisons fetch a new revision with `R`.
+
+Select a line or range in the diff, add a comment or suggestion and save
+with `:w`. To publish pending comments, press `Space r S` in the diff or
+file list. Write an optional summary, press `Esc`, then `Ctrl+a` to approve,
+`Ctrl+r` to request changes or `Ctrl+m` to comment.
+
+You can also run `:Octo review` and `:Octo review submit`. The original
+`\ v s` starts a new review on the PR page and opens submission in a diff.
+Use `:Octo search` for general GitHub search. `Space g S` opens Git stashes.
 
 ## Create an issue
 

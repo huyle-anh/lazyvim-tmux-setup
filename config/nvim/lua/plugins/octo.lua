@@ -1,7 +1,42 @@
+-- Register aliases alongside the original actions so Octo manages their
+-- buffer lifetime and preserves Visual mode for comments and suggestions.
+local function add_review_keys()
+  local actions = require("octo.mappings")
+  local mappings = require("octo.config").values.mappings
+  local function alias(kind, key, action, desc)
+    local original = mappings[kind][action]
+    local name = "lazyvim_" .. action
+    actions[name] = actions[action]
+    mappings[kind][name] = { lhs = "<leader>" .. key, desc = desc, mode = original.mode }
+  end
+
+  alias("pull_request", "rs", "review", "Start or resume review")
+  for _, kind in ipairs({ "pull_request", "review_thread" }) do
+    alias(kind, "rc", "add_comment", "Add comment")
+    alias(kind, "rr", "add_reply", "Reply to comment")
+    alias(kind, "rt", "resolve_thread", "Resolve thread")
+    alias(kind, "rT", "unresolve_thread", "Reopen thread")
+  end
+  alias("review_thread", "ra", "add_suggestion", "Suggest changes")
+  alias("review_diff", "rc", "add_review_comment", "Add review comment")
+  alias("review_diff", "ra", "add_review_suggestion", "Suggest changes")
+  for _, kind in ipairs({ "review_diff", "file_panel" }) do
+    alias(kind, "rv", "toggle_viewed", "Toggle file viewed")
+    alias(kind, "rS", "submit_review", "Open review submission")
+    alias(kind, "h", "toggle_files", "Toggle file panel")
+    alias(kind, "e", "focus_files", "Focus file panel")
+  end
+  for _, kind in ipairs({ "review_diff", "file_panel", "review_thread" }) do
+    alias(kind, "gq", "close_review_tab", "Close review tab")
+  end
+end
+
 return {
   {
     "pwntester/octo.nvim",
     lazy = true,
+    -- Reserve gS for Snacks Git Stash, even after loading Octo.
+    keys = { { "<leader>gS", false } },
     dependencies = { "nvim-lua/plenary.nvim", "nvim-mini/mini.icons" },
     opts = {
       picker = "snacks",
@@ -15,6 +50,7 @@ return {
     },
     config = function(_, opts)
       require("octo").setup(opts)
+      add_review_keys()
       local gh = require("octo.gh")
       -- Read the active login locally instead of blocking the first PR query
       -- on a second `gh auth status` network check. The API still checks auth.

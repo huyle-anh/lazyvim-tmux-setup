@@ -29,8 +29,10 @@ plugin directory. Tests extract the lockfile revisions into an isolated HOME
 and use a local-only `gh` fixture: no credentials, network requests or posted
 reviews are involved. They verify lazy loading, Space g p, the actual Snacks
 PR provider/CLI request, mini.icons and a two-sided review layout with comment
-keymaps. Issue creation checks cover missing, null, empty and existing template
-lists and reject repository access errors. A local GitHub simulation starts
+keymaps. The suite checks which-key groups, the Git stash shortcut before
+and after Octo loads, pane-local review aliases, Visual selections and
+file panel navigation. Issue creation checks cover missing, null, empty
+and existing template lists and reject repository access errors. A local GitHub simulation starts
 with zero Issues, accepts exactly one fixture creation request and verifies
 that Issue #1 opens in an editable Octo buffer. CI enables this check after
 the full installer.
