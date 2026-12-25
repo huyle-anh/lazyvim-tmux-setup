@@ -389,6 +389,9 @@ function Model:display_info(item, info, err)
   self.nodes, self.branches, self.edges, self.sections = { [self.root.key] = self.root }, {}, {}, {}
   self.node_count, self.edge_count = 1, 0
   self.info, self.refreshing, self.stale, self.status = info, false, false, nil
+  if info.kind == "macro" and info.name:match("^CONFIG_[%w_]+$") then
+    require("zephyr-kconfig").inspect(self, info)
+  end
   self:publish()
 end
 
@@ -550,6 +553,9 @@ function Model:refresh()
   self:cancel()
   if self.view and self.view.follow then
     self.view.follow:clear_values()
+  end
+  if self.info and self.info.config_lines then
+    require("zephyr-kconfig").clear()
   end
   self.baseline = baseline()
   self.files, self.tick = {}, vim.api.nvim_buf_get_changedtick(self.buf)

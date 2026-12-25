@@ -97,55 +97,11 @@ end
 
 local values = { macro = true, variable = true, enumerator = true, constant = true, field = true, parameter = true }
 
--- Only consult the build linked to this source tree. A missing option
--- is not equivalent to an explicit "# CONFIG_X is not set".
-local config_cache = {}
-local function config_fallback(model, name)
-  local info = { name = name, kind = "macro", lines = { "VALUE", "Unavailable" }, fallback = true }
-  local db = vim.fs.find("compile_commands.json", {
-    path = vim.fs.dirname(vim.api.nvim_buf_get_name(model.buf)),
-    upward = true,
-  })[1]
-  local resolved = db and vim.uv.fs_realpath(db)
-  if not resolved then
-    return info
-  end
-  local path = vim.fs.joinpath(vim.fs.dirname(resolved), "zephyr", ".config")
-  local stat = vim.uv.fs_stat(path)
-  if not stat or stat.type ~= "file" or stat.size > 4194304 then
-    return info
-  end
-  local stamp = { path, stat.ino, stat.size, stat.mtime, stat.ctime }
-  if not vim.deep_equal(config_cache.stamp, stamp) then
-    local ok, entries = pcall(vim.fn.readfile, path)
-    if not ok then
-      return info
-    end
-    local options = {}
-    for _, line in ipairs(entries) do
-      local key, value = line:match("^(CONFIG_[%w_]+)=(.*)$")
-      if key then
-        options[key] = value
-      else
-        local disabled = line:match("^# (CONFIG_[%w_]+) is not set$")
-        if disabled then
-          options[disabled] = "Not set (n)"
-        end
-      end
-    end
-    config_cache = { stamp = stamp, options = options }
-  end
-  if config_cache.options[name] then
-    info.lines = { "KCONFIG", config_cache.options[name], "", "BUILD", path }
-  end
-  return info
-end
-
 function M.read(model, params, metadata, hover, callback)
   local function consume(err, result)
     local info = not err and M.parse(result)
     if not info and not err and metadata.name and metadata.name:match("^CONFIG_[%w_]+$") then
-      info = config_fallback(model, metadata.name)
+      info = { name = metadata.name, kind = "macro", lines = { "VALUE", "Unavailable" }, fallback = true }
     end
     if not info or (model.inspect_symbol and not values[info.kind]) then
       callback(nil, err or { message = "LSP returned no symbol information at this position" })

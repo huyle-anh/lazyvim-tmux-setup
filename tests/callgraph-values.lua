@@ -25,6 +25,30 @@ local ok, message = xpcall(function()
   vim.fn.writefile(lines, path)
   vim.fn.mkdir(root .. "/zephyr", "p")
   vim.fn.writefile({ "CONFIG_ZERO=0", "# CONFIG_DISABLED is not set", "CONFIG_FLAG=y" }, root .. "/zephyr/.config")
+  local kconfig, fragment = root .. "/Kconfig.device", root .. "/board.conf"
+  vim.fn.mkdir(root .. "/zephyr/kconfig", "p")
+  vim.fn.writefile({ kconfig }, root .. "/zephyr/kconfig/sources.txt")
+  vim.fn.writefile({
+    "config OTHER",
+    "  help",
+    "    if this were a condition",
+    "if DRIVER",
+    "config ZERO",
+    '  int "Zero setting"',
+    "  default 123 if OTHER",
+    "  range 0 1024",
+    "  depends on READY",
+    "  help",
+    "    Value for the driver.",
+    "endif",
+    "config ANOTHER",
+    "  default 999",
+  }, kconfig)
+  vim.fn.writefile({ "# board", "CONFIG_ZERO=0" }, fragment)
+  vim.fn.writefile(
+    { vim.json.encode({ { "CONFIG_ZERO", "y", "int", "0", "assign", { fragment, 2 } } }) },
+    root .. "/zephyr/.config-trace.json"
+  )
   vim.fn.writefile(
     { vim.json.encode({ { directory = root, file = path, arguments = { "cc", "-c", path } } }) },
     root .. "/compile_commands.json"
@@ -132,6 +156,36 @@ local ok, message = xpcall(function()
   assert(details:find("#define foo(n) foo(n)", 1, true), "A same-named macro wrapper opened the function graph")
   details = open(8, "foo", false)
   assert(details:find("INCOMING", 1, true) and not vim.wo.wrap, "Returning to a function did not restore the tree")
+  assert(not package.loaded["zephyr-kconfig"], "Kconfig loaded for unrelated symbols")
+  open(13, "CONFIG_ZERO", true)
+  assert(
+    vim.wait(3000, function()
+      return text():find("Kconfig.device:5", 1, true)
+    end, 10),
+    text()
+  )
+  for _, detail in ipairs({
+    "board.conf:2",
+    "default  123 if OTHER",
+    "range  0 1024",
+    "depends on  DRIVER",
+    "depends on  READY",
+    "Value for the driver.",
+  }) do
+    assert(text():find(detail, 1, true), text())
+  end
+  assert(not text():find("999") and not text():find("this were"))
+  local function jump(token, file, row)
+    local target = vim.fn.search(token, "w")
+    assert(target > 0)
+    vim.fn.maparg("<CR>", "n", false, true).callback()
+    assert(
+      vim.api.nvim_get_current_win() == editor and vim.api.nvim_buf_get_name(0) == file and vim.fn.line(".") == row
+    )
+  end
+  jump("board.conf:2", fragment, 2)
+  open(13, "CONFIG_ZERO", true)
+  jump("Kconfig.device:5", kconfig, 5)
   local requests = 0
   assert(open(14, "CONFIG_DISABLED", true):find("Not set", 1, true))
   local request = client.request
@@ -160,7 +214,8 @@ local ok, message = xpcall(function()
     assert(vim.api.nvim_win_get_buf(tree) == tree_buf and #vim.api.nvim_list_wins() == 2)
   end
   follow(10, "LIMIT", "LIMIT", true, "64")
-  follow(13, "CONFIG_ZERO", "CONFIG_ZERO", true, "VALUE\n0")
+  follow(13, "CONFIG_ZERO", "CONFIG_ZERO", true, "Kconfig.device:5")
+  assert(text():find("VALUE\n0", 1, true))
   follow(14, "CONFIG_DISABLED", "CONFIG_DISABLED", true, "Not set")
   follow(16, "CONFIG_UNKNOWN", "CONFIG_UNKNOWN", true, "Unavailable")
   vim.fn.writefile({ "CONFIG_DISABLED=42" }, root .. "/zephyr/.config")

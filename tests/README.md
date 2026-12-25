@@ -65,6 +65,8 @@ missing or multiple definitions, source movement, cancellation and rejecting
 stale hover/definition replies. Initializers are explicitly identified as static.
 Zephyr fixtures check CONFIG_ literals, explicitly disabled and missing options,
 and reloading the build settings after a change to zephyr/.config.
+The same pane also verifies Kconfig defaults, ranges, conditions, help,
+and jumps to the exact assignment and declaration lines.
 Real clangd checks Follow across definitions, macro invocations, constants,
 variables and the enclosing function, including position-specific caching,
 invalidation on edits, stable editor focus and Enter navigation.

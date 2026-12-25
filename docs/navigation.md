@@ -116,16 +116,31 @@ the source target.
 
 ### Zephyr CONFIG options
 
+Place the cursor on a `CONFIG_*` macro and press **Space c g**, or move
+to it with Follow enabled. The same pane shows the build setting and its
+source. Use **Tab** to select a linked path and **Enter** to open that
+line. **gd** still opens the C macro definition.
+
 | Display | Interpretation |
 |---|---|
 | `VALUE` | clangd's value or a literal from the macro definition, including decimal or hex |
-| `KCONFIG` and `BUILD` | Saved setting and the path to its build configuration |
+| `KCONFIG` | Saved setting when it differs from the C value or hover has no value |
+| `BUILD` | Path to the active build's `zephyr/.config` |
+| `ORIGIN` | Assignment, default, select or imply location recorded by the build |
+| `KCONFIG DEFINITION` / `KCONFIG DEFAULT` | Declaration or additional default with its source clauses |
 | `Not set (n)` | The build explicitly disables the option |
 | `Unavailable` | No value was found. A numeric zero appears as `0` |
 
-When hover returns no information for `CONFIG_*`, the pane resolves the
-nearest `compile_commands.json` and looks for `zephyr/.config` beside it.
-If a setting looks wrong, check which build the symlink points to.
+The inspector resolves the nearest `compile_commands.json` and reads
+`zephyr/.config` beside it. It uses `zephyr/.config-trace.json` for the
+origin and indexes files listed in `zephyr/kconfig/sources.txt` in the
+background. Older builds may lack these files. Missing details are omitted.
+
+Up to eight declarations show literal defaults, ranges, direct dependencies,
+enclosing file-local conditions and help where available. Conditions are
+shown as written. Use the saved setting to check the effective value.
+Reconfigure the build after editing configuration files and press **r**
+in the pane to rebuild the index.
 
 ## Zephyr Devicetree
 

@@ -239,7 +239,11 @@ function M.open(model, options)
       end
       return row
     end
-    add((model.info and "Symbol: " or "Current: ") .. label(model.root.item), { node = model.root, path = "root" })
+    add(
+      (model.info and "Symbol: " or "Current: ") .. label(model.root.item),
+      { node = model.root, path = "root" },
+      model.info and model.info.config_lines ~= nil
+    )
     add(summary())
     local toggle_hint = view.follow and view.follow.enabled and "f pin" or "f enable Follow"
     add(toggle_hint .. (model.info and " · Enter source · r refresh" or " · Enter open · h/l fold · q back"))
@@ -249,8 +253,9 @@ function M.open(model, options)
         add("Static values/initializers; not live runtime values.", nil, true)
         add("")
       end
-      for _, line in ipairs(model.info.lines) do
-        add(line, nil, true)
+      for i, line in ipairs(model.info.config_lines or model.info.lines) do
+        local location = model.info.config_links and model.info.config_links[i]
+        add(line, location and { path = "config/" .. i, location = location }, true)
       end
       if #model.info.locations > 1 then
         add("")
@@ -332,7 +337,9 @@ function M.open(model, options)
     while not paths[previous] and previous:find("/") do
       previous = previous:match("^(.*)/[^/]+$")
     end
-    vim.api.nvim_win_set_cursor(win, { paths[previous] or 1, 0 })
+    if reason ~= "kconfig" then
+      vim.api.nvim_win_set_cursor(win, { paths[previous] or 1, 0 })
+    end
     if reason == "cancel" then
       cancel_preview()
       local entry = rows[vim.api.nvim_win_get_cursor(win)[1]]
@@ -436,6 +443,9 @@ function M.open(model, options)
   go_to_source = function()
     cancel_preview()
     local entry = selected() or (model.info and { node = model.root })
+    if entry and entry.location then
+      entry = { node = model.root }
+    end
     if entry and entry.node then
       if model.info and #model.info.locations > 1 then
         local owner, generation = model, model.generation
@@ -524,7 +534,9 @@ function M.open(model, options)
   end
   map("<CR>", function()
     local entry = selected()
-    if model.info then
+    if entry and entry.location then
+      open_location(entry.location)
+    elseif model.info then
       go_to_source()
     elseif entry and entry.node then
       cancel_preview()
@@ -573,7 +585,9 @@ function M.open(model, options)
   map("K", function()
     local entry = selected() or (model.info and { node = model.root })
     local lines = { summary() }
-    if entry and entry.node then
+    if entry and entry.location then
+      lines[#lines + 1] = location_text(entry.location)
+    elseif entry and entry.node then
       local item = entry.node.item
       lines = {
         label(item),
@@ -583,7 +597,7 @@ function M.open(model, options)
       }
       if model.info then
         lines[#lines + 1] = "Static values/initializers; not live runtime values."
-        vim.list_extend(lines, model.info.lines)
+        vim.list_extend(lines, model.info.config_lines or model.info.lines)
       end
       if entry.sites and #entry.sites > 0 then
         lines[#lines + 1] = ""
