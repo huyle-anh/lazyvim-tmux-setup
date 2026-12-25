@@ -28,8 +28,11 @@ local function normalize(path)
   return uv.fs_realpath(path) or vim.fs.normalize(vim.fn.fnamemodify(path, ":p"))
 end
 
-local function project_root()
-  local file = vim.api.nvim_buf_get_name(0)
+local function project_root(buf)
+  local tree = package.loaded["callgraph-tree"]
+  local view = tree and tree.get()
+  local source = view and view.buf == vim.api.nvim_get_current_buf() and view.model.buf or 0
+  local file = vim.api.nvim_buf_get_name(buf or source)
   local marker = vim.fs.find({ ".git", "west.yml", ".west", "compile_commands.json" }, {
     path = file ~= "" and vim.fs.dirname(file) or vim.fn.getcwd(),
     upward = true,
@@ -589,27 +592,7 @@ local function select_build(request, entry)
   end
 end
 
-local function discover(request)
-  local entry = projects[request.root]
-  if entry then
-    entry.used = uv.hrtime()
-    if entry.selected and build_files(entry.selected) then
-      jump_build(request, entry.selected)
-      return
-    end
-    local any = false
-    for _, build in ipairs(entry.paths) do
-      if build_files(build) then
-        any = true
-        break
-      end
-    end
-    -- Negative results expire so a newly created build can be found naturally.
-    if any or uv.now() - entry.scanned < 2000 then
-      select_build(request, entry)
-      return
-    end
-  end
+local function scan(request, callback)
   local finder = vim.fn.executable("fd") == 1 and "fd" or (vim.fn.executable("fdfind") == 1 and "fdfind" or nil)
   local command = finder
       and {
@@ -655,8 +638,60 @@ local function discover(request)
       end
     end
     table.sort(paths)
+    callback(paths)
+  end)
+end
+
+local function discover(request)
+  local entry = projects[request.root]
+  if entry then
+    entry.used = uv.hrtime()
+    if entry.selected and build_files(entry.selected) then
+      jump_build(request, entry.selected)
+      return
+    end
+    local any = false
+    for _, build in ipairs(entry.paths) do
+      if build_files(build) then
+        any = true
+        break
+      end
+    end
+    -- Negative results expire so a newly created build can be found naturally.
+    if any or uv.now() - entry.scanned < 2000 then
+      select_build(request, entry)
+      return
+    end
+  end
+  scan(request, function(paths)
     entry = remember(projects, request.root, { paths = paths, scanned = uv.now() }, 8)
     select_build(request, entry)
+  end)
+end
+
+local function context(buf)
+  return {
+    id = generation,
+    buf = buf,
+    win = vim.api.nvim_get_current_win(),
+    cursor = vim.api.nvim_win_get_cursor(0),
+    tick = vim.api.nvim_buf_get_changedtick(buf),
+    root = project_root(),
+    setting = vim.g.zephyr_build_dir,
+  }
+end
+
+function M.select_build()
+  cancel()
+  local request = context(vim.api.nvim_get_current_buf())
+  if request.setting and request.setting ~= "" then
+    notify("Clear vim.g.zephyr_build_dir before switching the project build.", vim.log.levels.WARN)
+    return
+  end
+  scan(request, function(paths)
+    require("zephyr-build").select(request.root, paths, function()
+      return alive(request)
+    end)
   end)
 end
 
@@ -668,16 +703,8 @@ function M.jump()
     notify("No supported Devicetree expression found at the cursor.", vim.log.levels.ERROR)
     return
   end
-  local request = {
-    id = generation,
-    buf = buf,
-    win = vim.api.nvim_get_current_win(),
-    cursor = vim.api.nvim_win_get_cursor(0),
-    tick = vim.api.nvim_buf_get_changedtick(buf),
-    root = project_root(),
-    setting = vim.g.zephyr_build_dir,
-    parsed = parsed,
-  }
+  local request = context(buf)
+  request.parsed = parsed
   local configured = request.setting
   if configured and configured ~= "" then
     local build = normalize(configured:sub(1, 1) == "/" and configured or vim.fs.joinpath(request.root, configured))

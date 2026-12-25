@@ -14,6 +14,13 @@ return {
         end,
         desc = "Jump to Zephyr Devicetree node/property",
       },
+      {
+        "<leader>zb",
+        function()
+          require("zephyr-devicetree").select_build()
+        end,
+        desc = "Select Zephyr build",
+      },
     },
   },
 }

@@ -110,7 +110,9 @@ the call tree does not require Snacks, Graphviz or a graph plugin.
 Devicetree navigation checks use real Neovim/ripgrep and temporary source and
 generated files. They cover nested/multiline macros, arbitrary/ignored build
 paths, remembered project selections, negative-cache expiry, refresh and
-compile database links. Warm navigation must avoid re-reading generated files;
+compile database links. The build picker checks cancellation, changing
+the active symlink and preserving an existing regular file.
+Warm navigation must avoid re-reading generated files;
 header-only rebuilds, DTS line changes and unsaved C/DTS buffers invalidate
 the right data. Source candidates cover labels, aliases, chosen, compatible,
 external Zephyr roots and missing generated files. Delayed/out-of-order process

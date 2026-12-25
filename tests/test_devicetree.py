@@ -26,6 +26,9 @@ class DevicetreeTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn('PASS: ' + case, result.stdout + result.stderr)
 
+    def test_build_selector_switches_only_project_symlinks(self):
+        self.run_case('selector')
+
     def test_generated_macros_and_multiline_expressions(self):
         self.run_case('generated')
 

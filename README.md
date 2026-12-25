@@ -53,6 +53,7 @@ and press slash. Uppercase letters matter.
 | Show a call graph or inspect a macro | `Space c g` |
 | Pick incoming call sites / outgoing definitions | `g a i` / `g a o` |
 | Jump to a Zephyr Devicetree node or property | `Space d t` |
+| [Select a Zephyr build](docs/navigation.md#choose-a-build) for clangd, Kconfig and Devicetree | `Space z b` |
 | Show or hide the outer terminal | `Ctrl+/` |
 | Toggle the current editor's terminal, including nested Neovim | `Space t t` |
 | Toggle terminal fullscreen | `F6` |

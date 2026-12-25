@@ -144,7 +144,18 @@ recognizes a conventional `<west-workspace>/zephyr` checkout through `.west`.
 
 ### Choose a build
 
-The helper checks the following locations in order.
+Press **Space z b** from a source file to list builds under the project,
+including hidden and ignored directories. The picker shows the board, SoC and
+application when available. An asterisk marks the current build.
+Candidates require a compilation database, `zephyr/.config` and both
+generated Devicetree files.
+
+Selecting a different build creates or updates the project's
+`compile_commands.json` symlink and restarts clangd clients rooted there.
+This selection persists across sessions. The picker leaves regular files
+untouched. Clear any manual `vim.g.zephyr_build_dir` override first.
+
+For **Space d t** alone, the helper checks the following locations in order.
 
 1. The directory set in `vim.g.zephyr_build_dir`.
 2. A suitable `compile_commands.json` symlink.
@@ -158,7 +169,7 @@ Use an absolute path or a path relative to the project root.
 :lua vim.g.zephyr_build_dir = "build"
 ```
 
-The selection lasts for the session. To return to discovery, clear the
+The manual override lasts for the session. To return to discovery, clear the
 setting, check the symlink and refresh before pressing **Space d t** again.
 
 ```vim

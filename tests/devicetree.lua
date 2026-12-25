@@ -403,6 +403,51 @@ local function stale()
   vim.system = system
 end
 
+local function selector()
+  local dir = project("select")
+  local first = build(dir, "custom build")
+  local second, dts = build(dir, ".ignored")
+  local db = dir .. "/compile_commands.json"
+  for _, path in ipairs({ first, second }) do
+    write(path .. "/compile_commands.json", { "[]" })
+    write(path .. "/zephyr/.config", { "CONFIG_TEST=y" })
+    write(path .. "/CMakeCache.txt", { "BOARD:STRING=demo_board", "APPLICATION_SOURCE_DIR:PATH=" .. dir .. "/demo" })
+  end
+  local file = source(dir, "DT_NODELABEL(uart0)")
+  assert(vim.uv.fs_symlink(first .. "/compile_commands.json", db))
+  local chosen
+  vim.ui.select = function(items, opts, callback)
+    assert(#items == 2)
+    assert(opts.format_item(items[1]):find("demo_board", 1, true))
+    chosen = function(i)
+      callback(items[i])
+    end
+  end
+  local function pick()
+    chosen = nil
+    M.select_build()
+    assert(vim.wait(3000, function()
+      return chosen ~= nil
+    end))
+  end
+  pick()
+  chosen(nil)
+  assert(vim.uv.fs_realpath(db) == first .. "/compile_commands.json")
+  pick()
+  chosen(1)
+  assert(vim.uv.fs_realpath(db) == second .. "/compile_commands.json", vim.inspect(messages))
+  M.jump()
+  assert(vim.wait(2000, function()
+    return at(dts)
+  end))
+  reopen(file)
+  pick()
+  vim.uv.fs_unlink(db)
+  write(db, { "keep" })
+  chosen(2)
+  assert(vim.fn.readfile(db)[1] == "keep", "Replaced a regular compilation database")
+end
+
 local function startup()
   local spec = dofile(repo .. "/config/nvim/lua/plugins/zephyr-dts-jump.lua")
   spec[1].init()
@@ -426,6 +471,7 @@ local ok, message = xpcall(function()
     source = source_only,
     stale = stale,
     startup = startup,
+    selector = selector,
   })[case])()
 end, debug.traceback)
 if not ok then
