@@ -6,15 +6,26 @@ Use it locally, in WSL or over SSH.
 [Install](#installation) · [Keyboard shortcuts](#keyboard-shortcuts) · [Common workflows](#common-workflows) ·
 [Update](#update) · [Documentation](#documentation)
 
-## Features
+## Shortcut groups
 
-| Task | Start here |
-|---|---|
-| Read code with a [terminal below the call graph](#common-workflows) | `Space c g` → `Space t t` |
-| Trace calls and inspect Zephyr configuration | [Call graph and Zephyr](#call-graph-and-zephyr) |
-| Compare a GitHub PR or GitLab MR without checkout | `Space g m` in [Diffview](#git-and-diffview) |
-| Comment on or approve a GitHub PR | `Space g p` → `Enter` → `\ v e` in [Octo](#github-review-with-octo) |
-| Review local edits or resolve rebase conflicts | `Space g v` in [Diffview](#git-and-diffview) |
+Press `Esc`, then `Space` and pause to see which-key. Type each key in
+sequence. Uppercase letters matter. `Space ?` lists shortcuts for the current buffer.
+
+| Prefix | Group | Common actions |
+|---|---|---|
+| `Space g` | [Git & Diffview](#space-g--git--diffview) | `Space g v` local diff · `Space g m` PR/MR diff · `Space g p` GitHub PRs |
+| `Space r` | [Review in Octo](#space-r--github-review) | `Space r s` start · `Space r c` comment · `Space r S` open submission |
+| `Space c` | [Code](#space-c--code) | `Space c g` call graph and symbol inspector |
+| `Space z` | [Zephyr](#space-z--zephyr) | `Space z b` select build · `Space z d` jump to Devicetree |
+| `Space t` | [Terminal](#space-t--terminal-and-tmux) | `Space t t` toggle this editor's terminal |
+| `Space f` | [Find](#space-f-and-space-s--find-and-search) | `Space f f` find files |
+| `Space s` | [Search](#space-f-and-space-s--find-and-search) | `Space s g` search project text |
+| `Space b` | [Buffers](#space-b-and-space-w--buffers-and-windows) | `Space b b` switch back · `Space b d` close buffer |
+| `Space w` | [Windows](#space-b-and-space-w--buffers-and-windows) | `Space w m` toggle zoom · `Space w d` close window |
+| `g` | [Code navigation](#g--code-navigation) | `g a i` incoming calls · `g a o` outgoing calls |
+| Backtick | [tmux](#backtick--tmux) | Press twice to switch windows or follow with `Tab` to switch sessions |
+
+**[Read code with a terminal below the graph](#common-workflows)** · `Space c g` → `Space t t`
 
 ## Installation
 
@@ -41,93 +52,134 @@ First run · [Windows and WSL](docs/setup.md#windows-and-wsl) · [Fonts](docs/se
 
 ## Keyboard shortcuts
 
-[Editor](#editor-and-search) · [Navigation](#code-navigation) · [Zephyr](#call-graph-and-zephyr) ·
-[Terminal](#terminal-and-tmux) · [Diffview](#git-and-diffview) · [Octo](#github-review-with-octo) · [Bash](#shell-and-starship)
+[Git operations](#git-operations) · [Diff and history](#diff-and-history) · [GitHub](#github) · [Octo review](#space-r--github-review) · [Bash](#shell-and-starship)
 
-Start in Normal mode (`Esc`). Press spaced keys in sequence. For `\ v e`,
-press backslash, then `v`, then `e`. Hold Ctrl for combinations like `Ctrl+g`.
-Uppercase letters matter.
-
-### Editor and search
+### Space f and Space s — Find and search
 
 | Keys | Action |
 |---|---|
 | `Space f f` / `Space s g` | Find files / search project text |
-| `Ctrl+w p` | Return to the previous window |
+| `Space e` | Open the file explorer in the editor |
 | Left drag and release | Copy selected text in the editor or inspection pane |
 
-### Code navigation
+### Space b and Space w — Buffers and windows
 
-| On a function name | Destination |
+| Keys | Action |
+|---|---|
+| `Space b b` | Switch to the previous buffer |
+| `Space b d` | Close the current buffer |
+| `Space w m` | Toggle window zoom |
+| `Space w d` | Close the current window |
+| `Ctrl+w p` | Return to the previous window |
+
+### g — Code navigation
+
+With a language server that supports call hierarchy, place the cursor on
+a function name. These keys start with `g` directly, without `Space`.
+
+| Keys | Action |
 |---|---|
 | `g a i` | Pick a call site in a caller |
 | `g a o` | Pick a callee definition |
-| `Space c g` | Show incoming and outgoing calls in a reusable right pane |
 
-### Call graph and Zephyr
+### Space c — Code
 
-| Where | Keys | Action |
+Press **`Space c g`** to open the call graph and symbol inspector. Follow
+starts on. Move the cursor between functions, variables, structs and macros
+to update the same pane.
+
+| In the inspector | Action |
+|---|---|
+| `f` / `r` / `q` | Pin or resume Follow / refresh / close |
+| `Tab` / `Shift+Tab` | Next / previous actionable row |
+| `l` / `h` | Expand / collapse or move to parent |
+| `Enter` | Open the previewed location or toggle a section heading |
+| `gd` / `gs` | Open the definition / choose a call site |
+
+### Space z — Zephyr
+
+| Keys | Action |
+|---|---|
+| `Space z b` | Select a build for clangd, Kconfig and Devicetree |
+| `Space z d` | Jump to a Devicetree node or property |
+| `Space c g` | Inspect `CONFIG_*` values, devices or initialization details |
+
+`Space d t` remains a Devicetree alias when `nvim-dap` is absent.
+
+### Space t — Terminal and tmux
+
+| Keys | Action |
+|---|---|
+| `Space t t` | Toggle this editor's terminal, including in nested Neovim |
+| `Space c g` → `Space t t` | Open a terminal below the graph when space permits |
+| `Ctrl+/` | Show, focus or hide the outer terminal |
+| `F6` | Toggle terminal fullscreen |
+| `Ctrl+k` / `Ctrl+j` | Move up to the graph / down to the terminal |
+
+### Backtick — tmux
+
+| Keys | Action |
+|---|---|
+| Backtick twice | Switch between the last two windows in this session |
+| Backtick then `Tab` | Switch between the last two sessions |
+| Backtick then `c` / `d` | Create a window / detach |
+| Backtick then `%` / `"` | Split left/right or top/bottom |
+| Backtick then an arrow | Move between panes |
+
+### Space g — Git & Diffview
+
+#### Git operations
+
+| Keys | Action |
+|---|---|
+| `Space g s` | Open Git status |
+| `Space g S` | Browse Git stashes |
+
+#### Diff and history
+
+| Keys | Action |
+|---|---|
+| **`Space g v`** | Open staged and unstaged changes or resolve conflicts |
+| **`Space g m`** | Compare a GitHub PR or GitLab MR without checkout |
+| `Space g d` / `Space g D` | Diff picker / current file diff |
+| `Space g V` / `Space g H` | File history / repository history |
+| `Space g q` | Close the current Diffview or Octo review tab |
+
+In both Diffview and Octo review, press `Space h` to toggle the file list
+or `Space e` to focus it. Use `]q` / `[q` for files and `]c` / `[c` for changes.
+
+In a `Space g m` comparison, `R` fetches the latest revision. In Octo's
+file panel, `R` redraws the existing list. See [rebase conflicts](docs/github.md#resolve-rebase-conflicts)
+for the four-way layout.
+
+#### GitHub
+
+| Keys | Action |
+|---|---|
+| `Space g p` / `Space g P` | List / search GitHub pull requests |
+| `Space g i` / `Space g I` | List / search GitHub issues |
+
+To comment or approve, select a PR with `Enter` and switch to the [review keys](#space-r--github-review).
+
+### Space r — GitHub review
+
+Run `gh auth login` once on the machine running Neovim. Open `Space g p`,
+press `Enter` on a PR, then `Space r s`. The review menu follows the active
+Octo pane. [Original Octo keys](docs/github.md#review-a-pull-request) still work.
+
+| Keys | Where | Action |
 |---|---|---|
-| Source | `Space z b` | Select a build for clangd, Kconfig and Devicetree |
-| Source | `Space c g` | Inspect a function, struct, macro, `CONFIG_*` option or device |
-| Source | `Space d t` | Jump to a Devicetree node or property |
-| Inspector | `f` / `r` / `q` | Toggle Follow / refresh / close |
-| Inspector | `Tab` / `Shift+Tab` | Next / previous actionable row |
-| Inspector | `l` / `h` | Expand / collapse or move to parent |
-| Inspector | `Enter` | Open the previewed location or toggle a section heading |
-| Call graph | `gd` / `gs` | Open the definition / choose a call site |
+| `Space r s` | PR page | Start or resume review |
+| `Space r c` | PR, diff or thread | Add a comment |
+| `Space r a` | Diff or thread | Suggest a change |
+| `Space r r` | PR or thread | Reply |
+| `Space r t` / `Space r T` | PR or thread | Resolve / reopen a thread |
+| `Space r v` | Diff or file list | Mark file viewed or unviewed |
+| `Space r S` | Diff or file list | Open the submission window |
 
-### Terminal and tmux
-
-| Where | Keys | Action |
-|---|---|---|
-| Outer editor or terminal | `Ctrl+/` | Show, focus or hide the outer terminal |
-| Editor or inspector | `Space t t` | Toggle this editor's terminal, including in nested Neovim |
-| Terminal | `F6` | Toggle fullscreen |
-| Stacked panes | `Ctrl+k` / `Ctrl+j` | Move up to the graph / down to the terminal |
-| LazyVim tmux | Backtick twice | Switch between the last two windows in this session |
-| LazyVim tmux | Backtick then `Tab` | Switch between the last two sessions |
-| LazyVim tmux | Backtick then `c` / `d` | Create a window / detach |
-| LazyVim tmux | Backtick then `%` / `"` | Split left/right or top/bottom |
-| LazyVim tmux | Backtick then an arrow | Move between panes |
-
-### Git and Diffview
-
-| Where | Keys | Action |
-|---|---|---|
-| Editor | `Space g m` | Fetch and compare a GitHub PR or GitLab MR |
-| Editor | `Space g v` | Open staged and unstaged changes or conflicts |
-| Editor | `Space g V` / `Space g H` | File history / repository history |
-| Editor | `Space g d` / `Space g D` | Diff picker / current file diff |
-| PR/MR comparison | `R` | Fetch the latest revision and refresh the same tab |
-| Diffview | `Space h` / `Space e` | Toggle / focus the file panel |
-| Diffview | `]q` / `[q` | Next / previous changed file |
-| Diff pane | `]c` / `[c` | Next / previous change |
-| MERGED | `]x` / `[x` | Next / previous conflict |
-| MERGED | `Space c o` / `Space c t` | Choose ours / theirs at the cursor |
-| Diffview | `Space g q` | Close the current Diffview tab |
-
-### GitHub review with Octo
-
-Run `gh auth login` once where Neovim runs. **Check the active pane**
-before using `\ v s`. Its action changes when you enter the review diff.
-
-| Where | Keys | Action |
-|---|---|---|
-| Editor | `Space g p` / `Space g i` | List pull requests / issues |
-| Editor | `Space g P` | Open Octo search |
-| PR or issue list | Type / `Ctrl+g` | Filter loaded items / search GitHub |
-| PR or issue list | `Ctrl+l` / `Enter` | Load 100 more items / open selection |
-| PR page | `\ v e` | Start or resume a review |
-| PR page | `\ v s` / `\ v r` | Start a new review / resume a pending one |
-| Review diff | `\ b` / `\ e` | Toggle / focus the file list |
-| Review diff | `]q` / `[q` | Next / previous file |
-| Review diff | `\ Space` / `]u` | Toggle viewed status / jump to next unviewed file |
-| Review diff | `\ c a` / `\ s a` | Comment / suggest a change on a line or selection |
-| Review diff | `]t` / `[t` | Next / previous thread |
-| Thread | `\ c r` / `\ r t` / `\ r T` | Reply / resolve / reopen |
-| Review diff or file list | `\ v s` / `Ctrl+c` | Open submission window / close review tab |
-| Submission window | `Ctrl+a` / `Ctrl+r` / `Ctrl+m` | Approve / request changes / submit comments |
+In the diff, select lines with `V` before commenting or suggesting a change.
+Save with `:w`. **`Space r S` opens the form.** Press `Esc` in the form, then
+`Ctrl+a` to approve, `Ctrl+r` to request changes or `Ctrl+m` to publish comments.
 
 ### Shell and Starship
 
@@ -182,16 +234,16 @@ symbol in the editor and pause to update the same pane.
 
 For functions, **Incoming** previews calls in the caller. **Outgoing**
 previews callee definitions. Press `gs` to locate the call instead.
-Without a build, `Space d t` lists candidate Devicetree declarations and
+Without a build, `Space z d` lists candidate Devicetree declarations and
 overrides. See [build selection](docs/navigation.md#choose-a-build).
 
 </details>
 
 <details>
-<summary><strong>Review a GitHub PR</strong> — Space g p → Enter → \ v e</summary>
+<summary><strong>Review a GitHub PR</strong> — Space g p → Enter → Space r s</summary>
 
 Select a PR or open it directly with `:Octo pr edit 123`. On the PR page,
-press `\ v e` to open the review.
+press `Space r s` to open the review.
 
 ```text
 +-------------+-----------------+------------------+
@@ -201,9 +253,9 @@ press `\ v e` to open the review.
 +-------------+-----------------+------------------+
 ```
 
-1. Choose a line or select a range with `V`. Press `\ c a` to comment or `\ s a` to suggest code.
+1. Choose a line or select a range with `V`. Press `Space r c` to comment or `Space r a` to suggest code.
 2. Write your feedback, press `Esc` and save with `:w`. **Pending comments stay pending until you submit the review.**
-3. In the diff, press `\ v s`. Write an optional summary, then press `Esc`.
+3. In the diff, press `Space r S`. Write an optional summary, then press `Esc`.
 4. Press `Ctrl+a` to approve, `Ctrl+r` to request changes or `Ctrl+m` to publish comments only.
 
 </details>
