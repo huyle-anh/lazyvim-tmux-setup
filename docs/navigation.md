@@ -67,7 +67,8 @@ editor pane, but explicit navigation can.
 |---|---|
 | `[+]` | Children have not loaded. Press `l` to request them |
 | `[loading]` | The request is pending |
-| `[no results]` | The current index returned nothing. Retry with `r` after indexing |
+| `[no callers found]` | Incoming — the index found no functions calling this one. Press `r` after indexing |
+| `[no callees found]` | Outgoing — the index found no functions called by this one. Press `r` after indexing |
 | `[retry]` | The request failed. Press `l` to retry |
 | `[unsupported]` | The language server lacks this direction |
 | `[cycle]` / `[shared]` / `↖` | Recursion or an earlier occurrence. Press `l` to follow it |

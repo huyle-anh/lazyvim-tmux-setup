@@ -84,7 +84,7 @@ local function suffix(branch)
     return " [unsupported]"
   end
   if #branch.children == 0 then
-    return " [no results]"
+    return branch.direction == "incoming" and " [no callers found]" or " [no callees found]"
   end
   return not branch.expanded and " [+]" or ""
 end
