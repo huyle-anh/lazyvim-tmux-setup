@@ -58,6 +58,7 @@ and press slash. Uppercase letters matter.
 | Toggle the current editor's terminal, including nested Neovim | `Space t t` |
 | Toggle terminal fullscreen | `F6` |
 | List GitHub pull requests / issues | `Space g p` / `Space g i` |
+| Compare a GitHub PR or GitLab MR | `Space g m` |
 | Open / close Diffview | `Space g v` / `Space g q` |
 | Copy selected text | Drag with the left mouse button and release |
 

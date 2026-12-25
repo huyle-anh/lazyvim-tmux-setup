@@ -73,6 +73,7 @@ account lacks access.
 
 | Keys | Action |
 |---|---|
+| `Space g m` | Compare a GitHub PR or GitLab MR without checkout |
 | `Space g v` | Open working tree and staged changes |
 | `Space g V` / `Space g H` | Show file / repository history |
 | `Space g q` | Close the current Diffview tab |
@@ -117,7 +118,33 @@ run `git status` and stage each resolved file with `git add -- <path>`.
 Review `git diff --cached` and run `git rebase --continue` once all
 conflicts are resolved. Repeat if Git pauses on another commit.
 
-### Inspect a PR locally
+### Compare a PR or MR without checkout
+
+Press **Space g m** in the repository. Enter a number, `#123` for GitHub,
+`!456` for GitLab, or paste the request URL. A URL must match the host
+and project path of a configured remote. For an SSH alias, use the
+number instead. Pick a remote if several match. For an unknown host,
+a bare number also prompts for the provider.
+
+| Compare against | Left | Right |
+|---|---|---|
+| Working tree | Request head | Local files, including staged and unstaged edits |
+| HEAD | Current local commit | Request head |
+| Merge base | Common ancestor of HEAD and request head | Request head |
+
+Save edits with `:w` before comparing local files. For a review against
+the target branch, use **Merge base** with HEAD on the up-to-date target
+branch. The comparison uses local HEAD even if the request targets a
+different branch.
+
+Git fetches into `refs/lazyvim/pr/<remote>/<id>` or
+`refs/lazyvim/mr/<remote>/<id>`. It leaves the checkout, index and
+`FETCH_HEAD` unchanged. Git uses its usual credential helper or SSH agent.
+If Git requests credentials, a terminal opens for one interactive retry.
+Custom SSH commands use the terminal directly. Enter credentials only
+at Git or SSH prompts. Press `Ctrl+C` to interrupt the terminal fetch.
+
+### Check out a PR with Octo
 
 Open the PR in Octo and run `:Octo pr checkout`. Fetch the PR's actual
 target branch from its GitHub remote. For a PR targeting `main` on `origin`,

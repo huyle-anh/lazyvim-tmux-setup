@@ -52,7 +52,7 @@ class OctoTests(unittest.TestCase):
             env['PATH'] = str(binary.parent) + os.pathsep + env['PATH']
             env['LAZYVIM_SETUP_LOCK'] = str(REPO / 'config/nvim/lazy-lock.json')
             output = ''
-            scripts = ['octo.lua', 'octo-errors.lua', 'diffview.lua', 'octo-pagination.lua',
+            scripts = ['octo.lua', 'octo-errors.lua', 'diffview.lua', 'diffview-request.lua', 'octo-pagination.lua',
                        'call-hierarchy.lua', 'callgraph-loading.lua']
             clangd = PLUGINS.parent / 'mason/bin/clangd'
             if clangd.is_file():
@@ -78,6 +78,7 @@ class OctoTests(unittest.TestCase):
             self.assertIn('PASS: Octo lazy loading, Snacks PR picker and review diff', output)
             self.assertIn('PASS: PR list uses local login with auth fallback for tokens and dynamic environments', output)
             self.assertIn('PASS: Diffview lazy loading, working-tree/branch diffs and file history', output)
+            self.assertIn('PASS: compare PR and MR refs without changing the checkout', output)
             self.assertIn('PASS: Octo pagination, visible progress, GitHub search, retry and cancellation', output)
             self.assertIn('PASS: incoming/outgoing calls finish with delayed and empty LSP results', output)
             self.assertIn('PASS: native call graph loads on demand without image plugins', output)

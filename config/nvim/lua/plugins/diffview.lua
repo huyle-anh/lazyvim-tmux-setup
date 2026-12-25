@@ -63,6 +63,13 @@ return {
     keys = {
       { "<leader>gv", "<cmd>DiffviewOpen<cr>", desc = "Git Diff View" },
       {
+        "<leader>gm",
+        function()
+          require("diffview-request").open()
+        end,
+        desc = "Compare GitHub PR or GitLab MR",
+      },
+      {
         "<leader>gV",
         function()
           local file = vim.api.nvim_buf_get_name(0)
