@@ -52,9 +52,9 @@ class StarshipTests(unittest.TestCase):
         fast = self.run_command('starship', 'prompt', '--status', '0', '--cmd-duration', '3000', cwd=work)
         self.assertEqual(fast.stderr, '')
         plain_fast = re.sub(r'\x1b\[[0-9;]*m', '', fast.stdout)
-        for expected in ('main', '(' + commit + ')', '', '3s'):
+        for expected in ('main', '(' + commit + ')', ''):
             self.assertIn(expected, plain_fast)
-        for omitted in ('?', '+2', '-1'):
+        for omitted in ('took ', '3s', '?', '+2', '-1'):
             self.assertNotIn(omitted, plain_fast)
         timings = self.run_command('starship', 'timings', cwd=work)
         for module in ('git_status', 'git_metrics'):
@@ -73,7 +73,8 @@ class StarshipTests(unittest.TestCase):
         self.assertIn('(' + commit + ')', plain)
         self.assertIn('?', plain)
         self.assertIn('', plain)
-        self.assertIn('3s', plain)
+        self.assertNotIn('took ', plain)
+        self.assertNotIn('3s', plain)
         self.assertIn('+2', plain)
         self.assertIn('-1', plain)
         self.assertEqual(plain.splitlines()[-1].strip(), '❯')

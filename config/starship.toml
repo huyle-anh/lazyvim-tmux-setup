@@ -1,7 +1,7 @@
 "$schema" = 'https://starship.rs/config-schema.json'
 
 # List prompt modules explicitly so tool and language modules stay hidden.
-format = '${env_var.tmux_identity}$username$hostname$directory$git_branch$git_commit$git_state$git_status$git_metrics$cmd_duration$line_break$character'
+format = '${env_var.tmux_identity}$username$hostname$directory$git_branch$git_commit$git_state$git_status$git_metrics$line_break$character'
 
 [env_var.tmux_identity]
 variable = 'TMUX'

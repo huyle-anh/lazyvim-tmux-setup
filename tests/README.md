@@ -195,7 +195,7 @@ Starship verification:
   Checks include fast/full switching, disabled status/metrics in fast mode,
   Git status and staged/unstaged line counts in full mode, commit hashes on
   branches and detached HEAD, Nerd Font symbols, success/error colors and
-  command duration. Identity selection is checked inside/outside tmux over
+  hidden command duration. Identity selection is checked inside/outside tmux over
   local/SSH environments, with tool modules hidden. XDG paths with spaces and
   repeated Bash activation without duplicate prompt hooks are also covered.
   Switching modes preserves hooks and the selection survives repeated sourcing
