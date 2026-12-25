@@ -255,7 +255,7 @@ function M.open(model, options)
           local entry = (item.children or item.location)
               and { path = key, location = item.location, inspector = item, parent = parent }
             or nil
-          local suffix = item.children and (item.expanded and " [-]" or " [+]") or ""
+          local suffix = item.loading and " [loading]" or item.children and (item.expanded and " [-]" or " [+]") or ""
           local row = add(item.text .. suffix, entry, true)
           if item.expanded then
             render_items(item.children, key, row)
@@ -338,13 +338,11 @@ function M.open(model, options)
     vim.api.nvim_buf_clear_namespace(buf, namespace, 0, -1)
     for row, entry in pairs(rows) do
       if entry.reference or not entry.node then
-        vim.api.nvim_buf_set_extmark(
-          buf,
-          namespace,
-          row - 1,
-          0,
-          { line_hl_group = entry.reference and "Comment" or "Title" }
-        )
+        vim.api.nvim_buf_set_extmark(buf, namespace, row - 1, 0, {
+          line_hl_group = entry.inspector and entry.inspector.active and "Visual"
+            or entry.reference and "Comment"
+            or "Title",
+        })
       end
     end
     for _, annotation in ipairs(annotations) do
@@ -554,11 +552,17 @@ function M.open(model, options)
   local function map(key, callback, description)
     vim.keymap.set("n", key, callback, { buffer = buf, desc = description })
   end
+  local function toggle_item(item)
+    item.expanded = not item.expanded
+    if item.expanded and item.load and not item.loading then
+      item.load()
+    end
+    render()
+  end
   map("<CR>", function()
     local entry = selected()
-    if entry and entry.inspector and entry.inspector.children then
-      entry.inspector.expanded = not entry.inspector.expanded
-      render()
+    if entry and entry.inspector and entry.inspector.children and not entry.inspector.member then
+      toggle_item(entry.inspector)
     elseif entry and entry.location then
       open_location(entry.location)
     elseif model.info and (not model.info.rows or (entry and entry.node)) then
@@ -660,8 +664,7 @@ function M.open(model, options)
     local entry, row = selected()
     if entry and entry.inspector and entry.inspector.children then
       if not entry.inspector.expanded then
-        entry.inspector.expanded = true
-        render()
+        toggle_item(entry.inspector)
       elseif #entry.inspector.children > 0 then
         vim.api.nvim_win_set_cursor(win, { row + 1, 0 })
       end

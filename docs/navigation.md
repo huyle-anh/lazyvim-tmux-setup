@@ -104,6 +104,35 @@ Moving to another function cancels pending work. Follow resumes on returning
 to Normal mode or when an LSP attaches. Temporary empty replies and failed
 requests receive up to two retries.
 
+## Inspect structs
+
+In C or C++, press **Space c g** on a type, parameter, variable or field
+with clangd attached. Follow uses the same pane. For example, in
+`sem->count`, select `sem` to see the parameter and its type, or `count`
+to highlight the member in its parent struct. Select a function name to
+return to its call tree.
+
+| Key | Action |
+|---|---|
+| `Enter` on a member | Jump to its declaration, including expandable members |
+| `l` / `Right` | Load a nested type or expand a section |
+| `h` / `Left` | Collapse or move to the parent |
+| `Tab` / `Shift-Tab` | Move between links and sections |
+| `K` | Show the full path for a link |
+| `r` | Resolve the type and reload its first level |
+
+The pane uses clangd's definitions and document symbols for the selected
+build. It follows typedefs, lists union fields and enum constants, and
+shows function pointer signatures. A direct initializer call on the
+declaration line links to its definition when clangd resolves it.
+Expand **REFERENCES** for up to 100 uses of the selected symbol or
+**DETAILS** for the original hover text.
+
+Headers may load in hidden buffers. Members and layout depend on what
+clangd reports. An expandable typedef can resolve to a scalar. When a
+type is ambiguous or unavailable, the pane keeps the hover information.
+Initializers show source expressions. Runtime values require a debugger.
+
 ## Macro values
 
 Press **Space c g** on a macro, constant, enum member or variable. For C/C++,

@@ -95,7 +95,31 @@ local function locations(result)
   return ret
 end
 
-local values = { macro = true, variable = true, enumerator = true, constant = true, field = true, parameter = true }
+local values = {
+  macro = true,
+  variable = true,
+  enumerator = true,
+  constant = true,
+  field = true,
+  parameter = true,
+  param = true,
+  struct = true,
+  union = true,
+  enum = true,
+  class = true,
+  ["type-alias"] = true,
+  typedef = true,
+}
+local function inspect_type(model, info)
+  local ft = vim.bo[model.buf].filetype
+  return (ft == "c" or ft == "cpp")
+    and model.client.name == "clangd"
+    and values[info.kind]
+    and info.kind ~= "macro"
+    and info.kind ~= "enumerator"
+    and model.client:supports_method("textDocument/documentSymbol", model.buf)
+    and model.client:supports_method("textDocument/typeDefinition", model.buf)
+end
 
 function M.read(model, params, metadata, hover, callback)
   local function consume(err, result)
@@ -117,7 +141,11 @@ function M.read(model, params, metadata, hover, callback)
       info.locations = not def_err and locations(definitions) or {}
       info.location = info.locations[1] or fallback
       info.location_kind = #info.locations > 0 and "def" or "source"
-      callback(info)
+      if #info.locations == 1 and inspect_type(model, info) then
+        require("callgraph-struct").inspect(model, params, info, callback)
+      else
+        callback(info)
+      end
     end
     if model.client:supports_method("textDocument/definition", model.buf) then
       model:request("textDocument/definition", params, finish)

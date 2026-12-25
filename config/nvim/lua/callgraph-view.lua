@@ -124,6 +124,10 @@ function Model:cancel()
     end
   end
   self.tasks = {}
+  for item in pairs(self.loading_items or {}) do
+    item.loading, item.expanded = nil, false
+  end
+  self.loading_items = nil
   for _, branch in pairs(self.branches) do
     if branch.state == "loading" then
       branch.state, branch.expanded = "unloaded", branch.section or false

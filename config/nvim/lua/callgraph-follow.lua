@@ -144,7 +144,10 @@ local function token_position(win, buf, encoding)
       return pos, false
     end
     local parent = node:parent()
-    if not parent or (node:type() ~= "identifier" and node:type() ~= "field_identifier") then
+    if
+      not parent
+      or (node:type() ~= "identifier" and node:type() ~= "field_identifier" and node:type() ~= "type_identifier")
+    then
       return
     end
     while
@@ -329,6 +332,10 @@ function Follow:inspect(serial, win, buf, tick)
 end
 
 function Follow:schedule(event)
+  -- Loading a type header uses a temporary autocmd window, not a cursor move.
+  if vim.fn.win_gettype() == "autocmd" then
+    return
+  end
   if event and event.buf and event.buf ~= vim.api.nvim_get_current_buf() then
     return
   end

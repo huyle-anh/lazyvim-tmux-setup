@@ -31,6 +31,14 @@ class CallGraphViewTests(unittest.TestCase):
 
     @unittest.skipUnless((PLUGINS.parent / 'mason/bin/clangd').is_file(), 'Mason clangd is required')
     def test_real_symbol_values_share_the_existing_pane(self):
+        self.run_clangd_inspector('callgraph-values.lua',
+                                  'PASS: real clangd macro, constant and variable values share the call tree pane')
+
+    @unittest.skipUnless((PLUGINS.parent / 'mason/bin/clangd').is_file(), 'Mason clangd is required')
+    def test_struct_inspector(self):
+        self.run_clangd_inspector('callgraph-struct.lua', 'PASS: clangd struct inspector')
+
+    def run_clangd_inspector(self, script, expected):
         with tempfile.TemporaryDirectory(prefix='callgraph-values-') as directory:
             root = Path(directory)
             env = {k: v for k, v in os.environ.items()
@@ -40,11 +48,10 @@ class CallGraphViewTests(unittest.TestCase):
                        CALLGRAPH_TEST_ROOT=str(REPO), CALLGRAPH_FIXTURE=directory,
                        CALLGRAPH_CLANGD=str(PLUGINS.parent / 'mason/bin/clangd'))
             result = subprocess.run(['nvim', '--headless', '-u', 'NONE', '-i', 'NONE', '-n',
-                                     '-l', str(REPO / 'tests/callgraph-values.lua')],
+                                     '-l', str(REPO / 'tests' / script)],
                                     env=env, capture_output=True, text=True, timeout=45)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn('PASS: real clangd macro, constant and variable values share the call tree pane',
-                          result.stdout + result.stderr)
+            self.assertIn(expected, result.stdout + result.stderr)
 
     @unittest.skipUnless(shutil.which('rg'), 'ripgrep is required')
     def test_zephyr_inspectors(self):
