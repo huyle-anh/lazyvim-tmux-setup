@@ -150,10 +150,7 @@ function M.open(model, options)
   local go_to_source, schedule_preview
   local preview_timer, preview_key
   local function cancel_preview()
-    if preview_timer and not preview_timer:is_closing() then
-      preview_timer:stop()
-      preview_timer:close()
-    end
+    require("callgraph-view").stop(preview_timer)
     preview_timer = nil
   end
 

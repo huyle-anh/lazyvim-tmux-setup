@@ -388,6 +388,13 @@ function Model:info_snapshot()
   )
 end
 
+function Model:source_current()
+  return vim.api.nvim_win_is_valid(self.win)
+    and vim.api.nvim_get_current_win() == self.win
+    and vim.api.nvim_win_get_buf(self.win) == self.buf
+    and vim.deep_equal(vim.api.nvim_win_get_cursor(self.win), self.source_cursor)
+end
+
 function Model:display_info(item, info, err)
   if not self:valid() then
     self:present(nil, { message = "Source changed or LSP stopped; press r to refresh" })
@@ -397,15 +404,7 @@ function Model:display_info(item, info, err)
     self:present(nil, err)
     return
   end
-  if
-    not self.on_change
-    and (
-      not vim.api.nvim_win_is_valid(self.win)
-      or vim.api.nvim_get_current_win() ~= self.win
-      or vim.api.nvim_win_get_buf(self.win) ~= self.buf
-      or not vim.deep_equal(vim.api.nvim_win_get_cursor(self.win), self.source_cursor)
-    )
-  then
+  if not self.on_change and not self:source_current() then
     self:close()
     return
   end
@@ -557,15 +556,7 @@ function Model:present(item, err)
     end
     return
   end
-  if
-    not opened
-    and (
-      not vim.api.nvim_win_is_valid(self.win)
-      or vim.api.nvim_get_current_win() ~= self.win
-      or vim.api.nvim_win_get_buf(self.win) ~= self.buf
-      or not vim.deep_equal(vim.api.nvim_win_get_cursor(self.win), self.source_cursor)
-    )
-  then
+  if not opened and not self:source_current() then
     self:close()
     return
   end
