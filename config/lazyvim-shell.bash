@@ -18,4 +18,3 @@ tmux() {
 
   command tmux -L lazyvim -f "${XDG_CONFIG_HOME:-$HOME/.config}/tmux/lazyvim.conf" "$@"
 }
-export -f tmux

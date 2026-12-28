@@ -19,6 +19,7 @@ class SessionSummaryTests(unittest.TestCase):
             env = dict(os.environ, SUMMARY_SCRIPT=str(SCRIPT), SUMMARY_CALLS=str(log))
             env.pop('TMUX', None)
             env.pop('BASH_FUNC_tmux%%', None)
+            env.pop('LAZYVIM_TMUX_TERMINAL', None)
             env['SUMMARY_AVAILABLE_SERVERS'] = ' '.join(servers)
             env['SUMMARY_ROUTER'] = str(CONFIG / 'lazyvim-shell.bash')
             if inside:
@@ -65,6 +66,13 @@ class SessionSummaryTests(unittest.TestCase):
                     os.close(slave)
                 if master is not None:
                     os.close(master)
+
+    def test_router_stays_out_of_child_scripts(self):
+        env = {k: v for k, v in os.environ.items() if not k.startswith('BASH_FUNC_')}
+        result = subprocess.run(['bash', '-c', 'source "$1"; declare -F tmux; bash -c "declare -F tmux || echo none"',
+                                 '_', str(CONFIG / 'lazyvim-shell.bash')],
+                                env=env, capture_output=True, text=True, check=True)
+        self.assertEqual(result.stdout.split(), ['tmux', 'none'])
 
     def test_summary_printed_once_for_each_terminal_context(self):
         for lazyvim, server, other in ((False, 'default', 'lazyvim'), (True, 'lazyvim', 'default')):

@@ -246,6 +246,7 @@ class TmuxTests(unittest.TestCase):
                       env=env, check=True)
                 verify_summary([str(home / '.local/bin/lazyvim-tmux')], ('one', 'two'), ('outside',))
                 env.pop('BASH_FUNC_tmux%%', None)
+                env.pop('LAZYVIM_TMUX_TERMINAL', None)
                 verify_summary(['/bin/bash', '--noprofile', '--rcfile', str(home / '.bashrc'), '-i'],
                                ('outside',), ('one', 'two'))
                 s.run(['tmux', '-L', 'default', 'kill-server'], env=env, check=True)
