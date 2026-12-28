@@ -227,7 +227,10 @@ local ok, message = xpcall(function()
     end
     return system(cmd, opts, callback)
   end
+  local lines = vim.o.lines
+  vim.o.lines = 4
   open("https://gitlab.com/team/sub/project/-/merge_requests/45", nil, 1, "request", "working")
+  vim.o.lines = lines
   vim.system = system
   assert(retried and term and #api.nvim_list_wins() == 1)
   assert(git("branch", "--show-current") == "main" and git("rev-parse", "HEAD") == before)

@@ -117,8 +117,8 @@ end
 -- Run Git itself in a PTY. Neovim never asks for or stores a password.
 local function terminal(root, cmd, done)
   local buf = api.nvim_create_buf(false, true)
-  local width = math.min(80, vim.o.columns - 4)
-  local height = math.min(12, vim.o.lines - 4)
+  local width = math.max(1, math.min(80, vim.o.columns - 4))
+  local height = math.max(1, math.min(12, vim.o.lines - 4))
   local win = api.nvim_open_win(buf, true, {
     relative = "editor",
     border = "rounded",
@@ -140,7 +140,7 @@ local function terminal(root, cmd, done)
     end
     done(code, cancelled)
   end
-  local job = vim.fn.jobstart(cmd, {
+  local ok, job = pcall(vim.fn.jobstart, cmd, {
     cwd = root,
     term = true,
     env = { GIT_TERMINAL_PROMPT = "1", GIT_ASKPASS = "", SSH_ASKPASS_REQUIRE = "never" },
@@ -148,7 +148,7 @@ local function terminal(root, cmd, done)
       finish(code)
     end),
   })
-  if job <= 0 then
+  if not ok or job <= 0 then
     return finish(1)
   end
   vim.cmd.startinsert()
