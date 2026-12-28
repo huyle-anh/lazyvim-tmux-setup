@@ -152,6 +152,10 @@ class TmuxTests(unittest.TestCase):
                 until(lambda: tm('list-clients', '-F', '#{session_name}') == 'two')
                 send(b'tmux attach -t one\r')
                 until(lambda: tm('list-clients', '-F', '#{session_name}') == 'one')
+                send(b'tmux a -ttwo\r')
+                until(lambda: tm('list-clients', '-F', '#{session_name}') == 'two')
+                send(b'tmux at\r')
+                until(lambda: tm('list-clients', '-F', '#{session_name}') == 'one')
                 self.assertNotIn(b'sessions should be nested', output)
                 self.assertEqual(len(tm('list-clients').splitlines()), 1)
                 for name in fields:
