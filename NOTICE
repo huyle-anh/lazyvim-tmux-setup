@@ -2,4 +2,27 @@ Neovim configuration is based on LazyVim starter (Apache-2.0); its LICENSE is re
 Oh My Tmux is vendored with its original MIT/WTFPLv2 headers and license files.
 Installer and helper additions are provided under Apache-2.0.
 No login tokens, SSH keys, Codex history or editor caches are included.
-Claude Code coding guidelines in config/claude/CLAUDE.md come from forrestchang/andrej-karpathy-skills (MIT).
+
+The coding guidelines in config/claude/CLAUDE.md come from
+https://github.com/multica-ai/andrej-karpathy-skills, which marks them as
+MIT licensed without naming a copyright holder:
+
+Copyright (c) andrej-karpathy-skills contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
