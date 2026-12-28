@@ -429,6 +429,7 @@ tmux_conf_urlscan_options="--compact --dedupe"
 set -g mouse on #!important
 bind-key -T copy-mode MouseDragEnd1Pane send-keys -X copy-pipe-and-cancel @@COPY_COMMAND@@ #!important
 bind-key -T copy-mode-vi MouseDragEnd1Pane send-keys -X copy-pipe-and-cancel @@COPY_COMMAND@@ #!important
+bind-key -T root MouseDrag1Pane if-shell -F '#{||:#{pane_in_mode},#{&&:#{mouse_any_flag},#{!=:#{pane_current_command},claude}}}' 'send-keys -M' 'copy-mode -M' #!important
 
 # -- tpm -----------------------------------------------------------------------
 

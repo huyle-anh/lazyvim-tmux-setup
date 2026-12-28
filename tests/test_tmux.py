@@ -189,6 +189,25 @@ class TmuxTests(unittest.TestCase):
                     until(lambda: clipboard.exists())
                     self.assertIn(clipboard.read_bytes(), (b'SELECT_COPY_MOUSE', b'SELECT_COPY_MOUSE\n'))
                     self.assertEqual(tm('display-message', '-p', '#{pane_in_mode}'), '0')
+                fake_claude = root / 'fake-claude'
+                fake_claude.write_text("exec -a claude sh -c 'printf \"\\033[2J\\033[H"
+                                       "\\033[?1000h\\033[?1006hCLAUDE_MOUSE_COPY\\n\"; read x; "
+                                       "printf \"\\033[?1000l\\033[?1006l\"'\n")
+                send(f'bash {shlex.quote(str(fake_claude))}\r'.encode())
+                until(lambda: tm('display-message', '-p', '#{pane_current_command} #{mouse_any_flag}')
+                      == 'claude 1')
+                lines = tm('capture-pane', '-p').splitlines()
+                row = next(i for i, line in enumerate(lines) if line.startswith('CLAUDE_MOUSE_COPY'))
+                row += int(tm('display-message', '-p', '#{pane_top}')) + 1
+                left = int(tm('display-message', '-p', '#{pane_left}')) + 1
+                clipboard.unlink(missing_ok=True)
+                send(f'\x1b[<0;{left};{row}M'.encode())
+                send(f'\x1b[<32;{left + 17};{row}M'.encode())
+                send(f'\x1b[<0;{left + 17};{row}m'.encode())
+                until(lambda: clipboard.exists())
+                self.assertIn(clipboard.read_bytes(), (b'CLAUDE_MOUSE_COPY', b'CLAUDE_MOUSE_COPY\n'))
+                send(b'\r')
+                until(lambda: tm('display-message', '-p', '#{pane_current_command}') == 'bash')
                 send(b'`d')
                 until(lambda: tm('list-clients', '-F', '#{session_name}') == '')
                 send(b'exit\r')
