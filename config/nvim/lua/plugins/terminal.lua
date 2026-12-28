@@ -78,6 +78,17 @@ local function toggle_fullscreen(win)
   end
 end
 
+local function term_nav(dir)
+  return function(win)
+    if win:is_floating() or vim.fn.winnr(dir) == vim.fn.winnr() then
+      return "<C-" .. dir .. ">"
+    end
+    vim.schedule(function()
+      vim.cmd.wincmd(dir)
+    end)
+  end
+end
+
 return {
   {
     "folke/snacks.nvim",
@@ -87,6 +98,10 @@ return {
           on_buf = place_terminal,
           keys = {
             term_normal = false,
+            nav_h = { "<C-h>", term_nav("h"), desc = "Go to Left Window", expr = true, mode = "t" },
+            nav_j = { "<C-j>", term_nav("j"), desc = "Go to Lower Window", expr = true, mode = "t" },
+            nav_k = { "<C-k>", term_nav("k"), desc = "Go to Upper Window", expr = true, mode = "t" },
+            nav_l = { "<C-l>", term_nav("l"), desc = "Go to Right Window", expr = true, mode = "t" },
             fullscreen = {
               "<F6>",
               toggle_fullscreen,

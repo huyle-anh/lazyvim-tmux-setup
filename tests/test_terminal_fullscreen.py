@@ -13,6 +13,7 @@ REPO = Path(__file__).resolve().parents[1]
 NVIM = shutil.which('nvim')
 SNACKS = Path(os.environ.get('SNACKS_TEST_DIR',
              Path(os.environ.get('XDG_DATA_HOME', Path.home() / '.local/share')) / 'nvim/lazy/snacks.nvim'))
+LAZYVIM = SNACKS.parent / 'LazyVim'
 
 
 @unittest.skipUnless(os.environ.get('RUN_NVIM_TESTS') == '1' and NVIM and SNACKS.is_dir()
@@ -48,6 +49,16 @@ class TerminalFullscreenTests(unittest.TestCase):
                                                env=env, text=True).strip(), 'fullscreen')
             finally:
                 stop_tmux_servers(env)
+
+    def test_split_terminal_passes_keys_without_a_target_window(self):
+        self.assertTrue(LAZYVIM.is_dir(), f'LazyVim checkout missing: {LAZYVIM}')
+        env = dict(os.environ, SNACKS_TEST_DIR=str(SNACKS), LAZYVIM_TEST_DIR=str(LAZYVIM),
+                   FULLSCREEN_TEST_ROOT=str(REPO))
+        result = s.run([NVIM, '--headless', '-u', 'NONE', '-i', 'NONE', '-l',
+                        str(REPO / 'tests/terminal-nav.lua')], env=env,
+                       capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('PASS:', result.stdout + result.stderr)
 
 
 if __name__ == '__main__':
