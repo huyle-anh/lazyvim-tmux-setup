@@ -146,6 +146,16 @@ class SetupTests(unittest.TestCase):
         self.assertTrue(bashrc.is_symlink())
         self.assertEqual((dotfiles / 'bashrc').read_text(), '# mine\n')
 
+    def test_nested_shells_do_not_repeat_local_bin_in_path(self):
+        self.install('--skip-plugins')
+        local_bin = str(self.home / '.local/bin')
+        result = subprocess.run(['bash', '-c', 'source ~/.bashrc; source ~/.bashrc; printf %s "$PATH"'],
+                                env=dict(self.env, PATH='/venv/bin:' + local_bin + ':/usr/bin:/bin'),
+                                text=True, capture_output=True, check=True)
+        entries = result.stdout.split(':')
+        self.assertEqual(entries.count(local_bin), 1, result.stdout)
+        self.assertEqual(entries[0], '/venv/bin', result.stdout)
+
     def test_zero_exit_with_plugin_config_error_is_not_success(self):
         fake = self.root / 'bin'
         fake.mkdir()

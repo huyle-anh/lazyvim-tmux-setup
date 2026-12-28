@@ -151,7 +151,10 @@ class Installer:
         (stage / 'starship-full.toml').write_text(full_prompt)
         hook = '\n'.join([
             BEGIN,
-            'export PATH="$HOME/.local/bin:$PATH"',
+            'case ":$PATH:" in',
+            '  *":$HOME/.local/bin:"*) ;;',
+            '  *) export PATH="$HOME/.local/bin:$PATH" ;;',
+            'esac',
             'case "${TMUX-}" in',
             '  */lazyvim,*) source ' + shlex.quote(str(self.config / 'tmux/lazyvim-shell.bash')) + ' ;;',
             'esac',
