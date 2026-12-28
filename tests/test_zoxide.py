@@ -126,7 +126,22 @@ class ZoxideTests(unittest.TestCase):
         try:
             prompt = '❯'.encode()
             send(b'', prompt)
-            send(b'z bo', b'242mards/')
+            try:
+                send(b'z bo', b'242mards/')
+            except AssertionError:
+                # Print ble.sh state from the same shell to locate CI-only failures.
+                print(send(
+                    b"\x15( _ble_edit_str='z bo' _ble_edit_ind=4;"
+                    b' ble/complete/auto-complete/enter() { echo "SUGGEST=$3"; };'
+                    b' ble/complete/auto-complete/source:lazyvim-z; echo "SOURCE=$?" );'
+                    b' t=$EPOCHREALTIME; ble/util/msleep 100; echo "MSLEEP=$? $t $EPOCHREALTIME";'
+                    b' ble/decode/has-input; echo "HAS_INPUT=$?";'
+                    b' declare -p _ble_complete_auto_source bleopt_complete_auto_complete'
+                    b' bleopt_complete_auto_delay bleopt_idle_interval _ble_util_idle_task'
+                    b' _ble_util_msleep_tmp _ble_util_msleep_builtin_available'
+                    b' _ble_util_clock_type LANG LC_ALL 2>&1; ls -d bo*/; echo DIAG_END\r',
+                    b'DIAG_END\r\n').decode(errors='replace'), flush=True)
+                raise
             send(b'\r', b'no match found')
             local = send(b'z\t', b'boards/  drivers/')
             self.assertNotIn(b'Zoxide history>', local)
