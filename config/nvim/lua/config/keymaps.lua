@@ -30,12 +30,9 @@ vim.keymap.set("n", "<leader>gD", "<cmd>Gitsigns diffthis<cr>", {
 
 -- enter on lazyvim terminal
 vim.keymap.set("n", "<CR>", function()
-  if vim.bo.buftype == "terminal" then
-    vim.cmd("startinsert")
-  else
-    vim.cmd("normal! <CR>")
-  end
+  return vim.bo.buftype == "terminal" and "<Cmd>startinsert<CR>" or "<CR>"
 end, {
+  expr = true,
   desc = "Return to Terminal mode",
 })
 
