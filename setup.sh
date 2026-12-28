@@ -18,8 +18,8 @@ if ! command -v python3 >/dev/null; then
   "${bootstrap_privilege[@]}" apt-get update
   "${bootstrap_privilege[@]}" apt-get install -y python3
 fi
-python3 "$REPO_DIR/scripts/setup.py" --check-args "$@"
 if (( install_system )); then
+  python3 "$REPO_DIR/scripts/setup.py" --check-args "$@"
   if ! command -v apt-get >/dev/null; then
     echo 'Automatic dependency installation supports Debian/Ubuntu. Use --no-system-deps elsewhere.' >&2
     exit 1
