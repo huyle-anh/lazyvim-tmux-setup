@@ -8,8 +8,8 @@ local unavailable = "Unavailable"
 local function read(path)
   local stat = path and uv.fs_stat(path)
   if stat and stat.type == "file" and stat.size < 4194304 then
-    local buf = vim.fn.bufnr(path)
-    if buf > 0 and vim.api.nvim_buf_is_loaded(buf) and vim.bo[buf].modified then
+    local buf = dt.loaded_buf(path)
+    if buf and vim.bo[buf].modified then
       return vim.api.nvim_buf_get_lines(buf, 0, -1, false)
     end
     local ok, lines = pcall(vim.fn.readfile, path)
@@ -539,15 +539,16 @@ local function candidates(model, ctx, info, entry, update)
         return
       end
       model.inspector_job = nil
-      local items = {}
+      local hits, items = {}, {}
       for line in (result.stdout or ""):gmatch("[^\n]+") do
         local ok, hit = pcall(vim.json.decode, line)
         if ok and hit.type == "match" and hit.data.path.text then
-          file_item(items, hit.data.path.text, hit.data.line_number)
-          if #items >= 20 then
-            break
-          end
+          hits[#hits + 1] = { path = hit.data.path.text, line = hit.data.line_number }
         end
+      end
+      dt.sort_candidates(hits, ctx.root)
+      for i = 1, math.min(#hits, 20) do
+        file_item(items, hits[i].path, hits[i].line)
       end
       local rows = { { text = "No generated build. Board and overlays unresolved." } }
       if result.code > 1 then

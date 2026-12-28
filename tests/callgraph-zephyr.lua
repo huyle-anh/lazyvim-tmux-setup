@@ -156,7 +156,14 @@ expect("ENABLED INSTANCES")
 expect("1  uart1")
 assert(not table.concat(lines()):find("&data_0"))
 vim.g.zephyr_build_dir = root .. "/missing"
+local zephyr = vim.fn.tempname()
+vim.fn.mkdir(zephyr .. "/dts", "p")
+for i = 1, 30 do
+  vim.fn.writefile({ "uart0: serial@" .. i .. " {", "};" }, zephyr .. "/dts/board" .. i .. ".dtsi")
+end
+vim.env.ZEPHYR_BASE = zephyr
 open(8, "DT_NODELABEL")
 expect("SOURCE CANDIDATES")
 expect("soc.dtsi:1")
+expect("Showing up to 20 matches")
 print("PASS: Zephyr inspectors")

@@ -18,7 +18,7 @@ class CallGraphViewTests(unittest.TestCase):
             with self.subTest(case=case), tempfile.TemporaryDirectory(prefix='callgraph-info-') as directory:
                 root = Path(directory)
                 env = {k: v for k, v in os.environ.items()
-                       if not k.startswith(('XDG_', 'NVIM', 'TMUX', 'LAZYVIM_SETUP_'))}
+                       if not k.startswith(('XDG_', 'NVIM', 'TMUX', 'LAZYVIM_SETUP_', 'ZEPHYR_'))}
                 env.update(HOME=directory, XDG_STATE_HOME=str(root / 'state'),
                            XDG_CACHE_HOME=str(root / 'cache'), NVIM_LOG_FILE=str(root / 'nvim.log'),
                            CALLGRAPH_TEST_ROOT=str(REPO), CALLGRAPH_FIXTURE=directory,
@@ -42,7 +42,7 @@ class CallGraphViewTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='callgraph-values-') as directory:
             root = Path(directory)
             env = {k: v for k, v in os.environ.items()
-                   if not k.startswith(('XDG_', 'NVIM', 'TMUX', 'LAZYVIM_SETUP_'))}
+                   if not k.startswith(('XDG_', 'NVIM', 'TMUX', 'LAZYVIM_SETUP_', 'ZEPHYR_'))}
             env.update(HOME=directory, XDG_STATE_HOME=str(root / 'state'),
                        XDG_CACHE_HOME=str(root / 'cache'), NVIM_LOG_FILE=str(root / 'nvim.log'),
                        CALLGRAPH_TEST_ROOT=str(REPO), CALLGRAPH_FIXTURE=directory,
@@ -61,7 +61,7 @@ class CallGraphViewTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='callgraph-follow-') as directory:
             root = Path(directory)
             env = {k: v for k, v in os.environ.items()
-                   if not k.startswith(('XDG_', 'NVIM', 'TMUX', 'LAZYVIM_SETUP_'))}
+                   if not k.startswith(('XDG_', 'NVIM', 'TMUX', 'LAZYVIM_SETUP_', 'ZEPHYR_'))}
             env.update(HOME=directory, XDG_STATE_HOME=str(root / 'state'),
                        XDG_CACHE_HOME=str(root / 'cache'), NVIM_LOG_FILE=str(root / 'nvim.log'),
                        CALLGRAPH_TEST_ROOT=str(REPO), CALLGRAPH_FIXTURE=directory,
@@ -107,7 +107,7 @@ class CallGraphViewTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='callgraph-accuracy-') as directory:
             root = Path(directory)
             env = {k: v for k, v in os.environ.items()
-                   if not k.startswith(('XDG_', 'NVIM', 'TMUX', 'LAZYVIM_SETUP_'))}
+                   if not k.startswith(('XDG_', 'NVIM', 'TMUX', 'LAZYVIM_SETUP_', 'ZEPHYR_'))}
             env.update(HOME=directory, XDG_STATE_HOME=str(root / 'state'),
                        XDG_CACHE_HOME=str(root / 'cache'), NVIM_LOG_FILE=str(root / 'nvim.log'),
                        CALLGRAPH_TEST_ROOT=str(REPO), CALLGRAPH_FIXTURE=directory,
@@ -172,7 +172,7 @@ class CallGraphViewTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='callgraph-macros-') as directory:
             root = Path(directory)
             env = {k: v for k, v in os.environ.items()
-                   if not k.startswith(('XDG_', 'NVIM', 'TMUX', 'LAZYVIM_SETUP_'))}
+                   if not k.startswith(('XDG_', 'NVIM', 'TMUX', 'LAZYVIM_SETUP_', 'ZEPHYR_'))}
             env.update(HOME=directory, XDG_STATE_HOME=str(root / 'state'),
                        XDG_CACHE_HOME=str(root / 'cache'), NVIM_LOG_FILE=str(root / 'nvim.log'),
                        CALLGRAPH_TEST_ROOT=str(REPO), CALLGRAPH_FIXTURE=directory,
@@ -188,7 +188,7 @@ class CallGraphViewTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='callgraph-clangd-') as directory:
             root = Path(directory)
             env = {k: v for k, v in os.environ.items()
-                   if not k.startswith(('XDG_', 'NVIM', 'TMUX', 'LAZYVIM_SETUP_'))}
+                   if not k.startswith(('XDG_', 'NVIM', 'TMUX', 'LAZYVIM_SETUP_', 'ZEPHYR_'))}
             env.update(HOME=directory, XDG_STATE_HOME=str(root / 'state'),
                        XDG_CACHE_HOME=str(root / 'cache'), NVIM_LOG_FILE=str(root / 'nvim.log'),
                        CALLGRAPH_TEST_ROOT=str(REPO), CALLGRAPH_FIXTURE=directory,
@@ -203,7 +203,7 @@ class CallGraphViewTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='callgraph-view-') as directory:
             root = Path(directory)
             env = {k: v for k, v in os.environ.items()
-                   if not k.startswith(('XDG_', 'NVIM', 'TMUX', 'LAZYVIM_SETUP_'))}
+                   if not k.startswith(('XDG_', 'NVIM', 'TMUX', 'LAZYVIM_SETUP_', 'ZEPHYR_'))}
             env.update(HOME=directory, XDG_CONFIG_HOME=str(root / 'config'),
                        XDG_DATA_HOME=str(root / 'data'), XDG_STATE_HOME=str(root / 'state'),
                        XDG_CACHE_HOME=str(root / 'cache'), NVIM_LOG_FILE=str(root / 'nvim.log'),

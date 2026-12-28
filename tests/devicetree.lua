@@ -166,6 +166,10 @@ local function cache()
   local b, dts, header = build(p, "another-build-name")
   vim.g.zephyr_build_dir = b
   local file = source(p, "DT_PROP(DT_NODELABEL(uart0), current_speed)")
+  vim.cmd.edit(vim.fn.fnameescape(dts .. "i"))
+  vim.api.nvim_buf_set_lines(0, 0, -1, false, { "/ {", "};" })
+  assert(M.loaded_buf(dts) == nil, "Unloaded DTS matched a sibling buffer")
+  reopen(file)
   local readfile, reads = vim.fn.readfile, {}
   vim.fn.readfile = function(path, ...)
     reads[path] = (reads[path] or 0) + 1

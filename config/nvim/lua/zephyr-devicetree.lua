@@ -234,6 +234,15 @@ local function build_files(build)
   end
 end
 
+local function loaded_buf(path)
+  path = vim.fn.fnamemodify(path, ":p")
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.api.nvim_buf_is_loaded(buf) and vim.api.nvim_buf_get_name(buf) == path then
+      return buf
+    end
+  end
+end
+
 local function fingerprint(path)
   local stat = uv.fs_stat(path)
   if not stat or stat.type ~= "file" then
@@ -241,8 +250,8 @@ local function fingerprint(path)
   end
   local sig =
     table.concat({ stat.size, stat.mtime.sec, stat.mtime.nsec, stat.ctime.sec, stat.ctime.nsec, stat.ino }, ":")
-  local buf = vim.fn.bufnr(path)
-  if buf ~= -1 and vim.api.nvim_buf_is_loaded(buf) and vim.bo[buf].modified then
+  local buf = loaded_buf(path)
+  if buf and vim.bo[buf].modified then
     return sig .. ":buffer:" .. buf .. ":" .. vim.api.nvim_buf_get_changedtick(buf), buf
   end
   return sig
@@ -374,8 +383,7 @@ local function open_target(request, path, line, signature)
   if not alive(request) then
     return
   end
-  local buf = vim.fn.bufnr(path)
-  local loaded = buf ~= -1 and vim.api.nvim_buf_is_loaded(buf)
+  local loaded = loaded_buf(path) ~= nil
   if not loaded and vim.fn.filereadable(path) ~= 1 then
     notify("Search result no longer exists; press Space z d to search again.", vim.log.levels.WARN)
     return
@@ -556,6 +564,17 @@ local function source_command(root, pattern)
   return command
 end
 
+local function sort_candidates(candidates, root)
+  table.sort(candidates, function(a, b)
+    local a_local = a.path:sub(1, #root + 1) == root .. "/"
+    local b_local = b.path:sub(1, #root + 1) == root .. "/"
+    if a_local ~= b_local then
+      return a_local
+    end
+    return a.path == b.path and a.line < b.line or a.path < b.path
+  end)
+end
+
 local function source_candidates(request)
   local command = source_command(request.root, source_pattern(request.parsed.node))
   if not command then
@@ -576,14 +595,7 @@ local function source_candidates(request)
         candidates[#candidates + 1] = { path = path, line = data.line_number, text = vim.trim(text) }
       end
     end
-    table.sort(candidates, function(a, b)
-      local a_local = a.path:sub(1, #request.root + 1) == request.root .. "/"
-      local b_local = b.path:sub(1, #request.root + 1) == request.root .. "/"
-      if a_local ~= b_local then
-        return a_local
-      end
-      return a.path == b.path and a.line < b.line or a.path < b.path
-    end)
+    sort_candidates(candidates, request.root)
     if #candidates == 0 then
       notify(
         "No generated build or source candidates found. Select the app/board or set ZEPHYR_BASE.",
@@ -775,6 +787,7 @@ end
 -- The inspector reads the same snapshot as Space z d, without moving the cursor.
 M.mask, M.arguments, M.parse_node = mask, arguments, parse_node
 M.expressions, M.property_macros = expressions, property_macros
+M.loaded_buf, M.sort_candidates = loaded_buf, sort_candidates
 
 function M.inspector_build(buf, skip_tree)
   local root = project_root(buf)
