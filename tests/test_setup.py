@@ -4,9 +4,12 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import shlex
+import signal
 import subprocess
 import tarfile
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -99,6 +102,36 @@ class SetupTests(unittest.TestCase):
         self.assertEqual((nvim / 'precious.lua').read_text(), 'preserve this')
         self.assertFalse((nvim / 'init.lua').exists())
         self.assertFalse((self.home / '.tmux.conf').exists())
+
+    def test_termination_rolls_back_configuration(self):
+        nvim = self.home / 'custom config/nvim'
+        nvim.mkdir(parents=True)
+        (nvim / 'precious.lua').write_text('preserve this')
+        started = self.root / 'nvim-started'
+        fake = self.root / 'bin'
+        fake.mkdir()
+        executable = fake / 'nvim'
+        executable.write_text(f'#!/bin/sh\ntouch {shlex.quote(str(started))}\nexec sleep 30\n')
+        executable.chmod(0o755)
+        self.env['PATH'] = str(fake) + os.pathsep + self.env['PATH']
+        for signum in (signal.SIGTERM, signal.SIGHUP):
+            with self.subTest(signal=signum.name):
+                started.unlink(missing_ok=True)
+                process = subprocess.Popen([str(REPO / 'setup.sh'), '--no-system-deps', '--skip-tools'],
+                                           env=self.env, text=True, stdout=subprocess.PIPE,
+                                           stderr=subprocess.PIPE)
+                for _ in range(600):
+                    if started.exists() or process.poll() is not None:
+                        break
+                    time.sleep(0.05)
+                self.assertTrue(started.exists(), process.communicate()[1] if process.poll() is not None else '')
+                process.send_signal(signum)
+                _, stderr = process.communicate(timeout=30)
+                self.assertNotEqual(process.returncode, 0)
+                self.assertIn('restoring replaced configuration', stderr)
+                self.assertEqual((nvim / 'precious.lua').read_text(), 'preserve this')
+                self.assertFalse((nvim / 'init.lua').exists())
+                self.assertFalse((self.home / '.tmux.conf').exists())
 
     def test_zero_exit_with_plugin_config_error_is_not_success(self):
         fake = self.root / 'bin'

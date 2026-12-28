@@ -12,6 +12,7 @@ import platform
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import tarfile
@@ -418,6 +419,8 @@ def main():
     parser.add_argument('--doctor', action='store_true', help='Print dependency/clipboard diagnostics')
     parser.add_argument('--check-args', action='store_true', help=argparse.SUPPRESS)
     args = parser.parse_args()
+    for signum in (signal.SIGHUP, signal.SIGTERM):
+        signal.signal(signum, lambda signum, _: sys.exit(128 + signum))
     install_tools = not (args.skip_tools or args.restore or args.doctor)
     if install_tools and sys.version_info < (3, 12):
         raise RuntimeError('Installing pinned tools requires Python 3.12+. Use Ubuntu 24.04+ or --skip-tools with existing tools.')
