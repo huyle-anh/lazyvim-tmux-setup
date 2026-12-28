@@ -1,17 +1,7 @@
 local M = {}
 local Follow = {}
 Follow.__index = Follow
-
-local function stop(timer)
-  if timer and not timer:is_closing() then
-    timer:stop()
-    timer:close()
-  end
-end
-
-local function identity(uri, pos)
-  return table.concat({ uri, pos.line, pos.character }, ":")
-end
+local stop = require("callgraph-view").stop
 
 local function contains(range, pos)
   local first, last = range.start, range["end"]
@@ -207,7 +197,8 @@ function Follow:target(client, symbols, serial, win, buf, tick, enclosing_only)
     return
   end
   params.position = token or item.selection.start
-  local key = identity(params.textDocument.uri, params.position)
+  local key =
+    require("callgraph-view").key({ uri = params.textDocument.uri, selectionRange = { start = params.position } })
   local model = self.view.model
   local valid = model:valid()
   if not model.info and model.client == client and model.root.key == key and valid then

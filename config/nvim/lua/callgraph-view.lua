@@ -1,5 +1,6 @@
 local M = {}
 local active = {}
+local loaded = {}
 local Model = {}
 Model.__index = Model
 local anchors = vim.api.nvim_create_namespace("callgraph.anchors")
@@ -12,6 +13,7 @@ local function key(item)
   local pos = item and item.selectionRange and item.selectionRange.start
   return item and item.uri and pos and table.concat({ item.uri, pos.line, pos.character }, ":") or nil
 end
+M.key = key
 
 local function stop(timer)
   if timer and not timer:is_closing() then
@@ -19,6 +21,7 @@ local function stop(timer)
     timer:close()
   end
 end
+M.stop = stop
 
 local function stamp(path)
   local stat = vim.uv.fs_stat(path)
@@ -45,9 +48,12 @@ function Model:watch(uri)
   local buf = vim.fn.bufnr(path)
   local loaded = buf > 0 and vim.api.nvim_buf_is_loaded(buf)
   local fingerprint, stat = stamp(path)
-  local before, time = self.baseline.buffers[uri], self.baseline.time
+  local before, time, now = self.baseline.buffers[uri], self.baseline.time, { vim.uv.gettimeofday() }
+  local function after(value, moment)
+    return value.sec > moment[1] or (value.sec == moment[1] and value.nsec > moment[2] * 1000)
+  end
   local function newer(value)
-    return value.sec > time[1] or (value.sec == time[1] and value.nsec > time[2] * 1000)
+    return after(value, time) and not after(value, now)
   end
   if
     (not stat and not (loaded and before))
@@ -65,6 +71,23 @@ function Model:watch(uri)
     tick = loaded and vim.api.nvim_buf_get_changedtick(buf) or nil,
   }
   return true
+end
+
+function Model:track(buf)
+  loaded[self.tab] = loaded[self.tab] or {}
+  loaded[self.tab][buf] = true
+end
+
+function M.unload(tab)
+  if not loaded[tab or false] then
+    return
+  end
+  for buf in pairs(loaded[tab]) do
+    if vim.api.nvim_buf_is_loaded(buf) and #vim.fn.win_findbuf(buf) == 0 and not vim.bo[buf].modified then
+      vim.api.nvim_buf_delete(buf, { unload = true })
+    end
+  end
+  loaded[tab] = nil
 end
 
 function Model:changed(reason)
@@ -624,16 +647,6 @@ function M.run(options)
   local current = active[tab]
   local tree = package.loaded["callgraph-tree"]
   local view = tree and tree.get()
-  if not options.background and view and view.follow then
-    view.follow:cancel()
-  end
-  if current and not options.background then
-    if current.on_change then
-      current:cancel()
-    else
-      current:close()
-    end
-  end
   local buf, win = vim.api.nvim_get_current_buf(), vim.api.nvim_get_current_win()
   local client = options.client
   local inspect_only = false
@@ -654,6 +667,16 @@ function M.run(options)
   if not client then
     notify("No attached LSP supports call hierarchy or hover; check :LspInfo", vim.log.levels.WARN)
     return
+  end
+  if not options.background and view and view.follow then
+    view.follow:cancel()
+  end
+  if current and not options.background then
+    if current.on_change then
+      current:cancel()
+    else
+      current:close()
+    end
   end
   local model = setmetatable({
     client = client,

@@ -218,6 +218,15 @@ local ok, message = xpcall(function()
         return vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(source_win)) == extra_path
       end, "An incoming row without sites did not fall back to its symbol")
       assert(annotation():find("def extra.c:1", 1, true), "Missing-site fallback annotation was not a definition")
+      move("callee")
+      wait(function()
+        return vim.api.nvim_win_get_buf(source_win) == source
+      end, "Preview did not return to the source file")
+      vim.api.nvim_win_close(tree_win, true)
+      assert(
+        vim.fn.bufloaded(caller_path) == 0 and vim.fn.bufloaded(extra_path) == 0,
+        "Closing the tree kept preview-only buffers loaded"
+      )
     elseif case == "preview_return" then
       wait(function()
         return vim.api.nvim_win_get_cursor(source_win)[1] == 2

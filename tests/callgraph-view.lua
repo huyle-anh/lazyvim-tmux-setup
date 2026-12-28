@@ -382,6 +382,36 @@ local ok, message = xpcall(function()
   select("caller")
   press("l")
   assert(#calls == count and find("caller [retry]"), "Edited source used stale hierarchy data")
+
+  reset()
+  vim.api.nvim_buf_set_lines(source_buf, 0, 1, false, { "void target(void) {}" })
+  viewer.run()
+  wait(ready, "Missing-LSP fixture did not load")
+  select("caller")
+  hold_calls = true
+  press("l")
+  local in_flight = #cancelled
+  vim.api.nvim_set_current_win(source_win)
+  supported = false
+  viewer.run()
+  assert(notified("No attached LSP"))
+  assert(#cancelled == in_flight and viewer.last_model.pending == 1, "Missing LSP cancelled the visible graph")
+
+  reset()
+  local future = os.time() + 3600
+  vim.uv.fs_utime(caller_path, future, future)
+  viewer.run()
+  wait(ready, "Future-timestamp fixture did not load")
+  assert(find("caller [+]") and not find("[retry]"), "Future file timestamp was treated as a change")
+  vim.uv.fs_utime(caller_path, os.time(), os.time())
+
+  reset()
+  viewer.run()
+  wait(ready, "Split fixture did not load")
+  tree_win, tree_buf = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf()
+  vim.cmd("split")
+  vim.api.nvim_win_close(tree_win, true)
+  assert(not vim.api.nvim_buf_is_valid(tree_buf), "Closing the original tree window left its buffer behind")
   assert(not package.loaded.snacks and not package.loaded.call_graph and not package.loaded["snacks.image"])
   assert(vim.fn.glob(root .. "/.call_graph*") == "")
   print("PASS: native call tree loads branches on demand and preserves navigation")

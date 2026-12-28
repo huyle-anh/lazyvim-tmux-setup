@@ -396,6 +396,9 @@ function M.open(model, options)
       view.previewing = true
       pcall(function()
         local target = vim.uri_to_bufnr(location.uri)
+        if not vim.api.nvim_buf_is_loaded(target) then
+          model:track(target)
+        end
         vim.fn.bufload(target)
         if not model:valid() then
           return
@@ -742,7 +745,19 @@ function M.open(model, options)
       end
       views[win] = nil
       model:close()
+      require("callgraph-view").unload(model.tab)
       vim.api.nvim_del_augroup_by_id(group)
+    end,
+  })
+  vim.api.nvim_create_autocmd("WinClosed", {
+    group = group,
+    pattern = tostring(win),
+    once = true,
+    nested = true,
+    callback = function()
+      if vim.api.nvim_buf_is_valid(buf) then
+        vim.api.nvim_buf_delete(buf, { force = true })
+      end
     end,
   })
   function view:replace(replacement)

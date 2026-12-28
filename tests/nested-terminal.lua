@@ -18,7 +18,9 @@ local cmd = { vim.fn.expand('~/.local/bin/lazyvim-tmux') }
 
 if role == 'inner' then
   package.preload['callgraph-view'] = function()
-    return { run = dofile(root .. '/tests/terminal-graph.lua') }
+    local view = dofile(root .. '/config/nvim/lua/callgraph-view.lua')
+    view.run = dofile(root .. '/tests/terminal-graph.lua')
+    return view
   end
 else
   vim.defer_fn(function()

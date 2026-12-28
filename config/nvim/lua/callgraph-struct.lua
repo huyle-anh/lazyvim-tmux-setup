@@ -4,6 +4,7 @@ local M = {}
 local api = vim.api
 local records = { struct = true, union = true, enum = true, class = true }
 local aliases = { ["type-alias"] = true, typedef = true }
+local key = require("callgraph-view").key
 
 local function location(uri, range)
   return { uri = uri, range = range }
@@ -26,7 +27,7 @@ local function file_label(loc)
 end
 
 local function identifier(loc)
-  return loc.uri .. ":" .. loc.range.start.line .. ":" .. loc.range.start.character
+  return key({ uri = loc.uri, selectionRange = loc.range })
 end
 
 local function parameter(loc)
@@ -80,6 +81,7 @@ local function document(model, uri)
   end
   local buf = vim.uri_to_bufnr(uri)
   if not api.nvim_buf_is_loaded(buf) then
+    model:track(buf)
     if not pcall(vim.fn.bufload, buf) then
       return
     end
