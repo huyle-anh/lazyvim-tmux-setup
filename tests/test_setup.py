@@ -25,7 +25,7 @@ class SetupTests(unittest.TestCase):
         self.home.mkdir()
         self.env = os.environ.copy()
         for key in tuple(self.env):
-            if key.startswith(('XDG_', 'TMUX', 'NVIM')):
+            if key.startswith(('XDG_', 'TMUX', 'NVIM', 'CLAUDE_CONFIG_DIR')):
                 self.env.pop(key)
         self.env.update(HOME=str(self.home), XDG_CONFIG_HOME=str(self.home / 'custom config'),
                         XDG_DATA_HOME=str(self.home / 'custom data'), XDG_STATE_HOME=str(self.home / 'custom state'))
@@ -50,7 +50,11 @@ class SetupTests(unittest.TestCase):
         prompt_selector = self.home / 'custom config/prompt-git.bash'
         prompt_selector.write_text('# old prompt selector\n')
         (self.home / '.tmux.conf').write_text('old tmux\n')
+        claude = self.home / '.claude/CLAUDE.md'
+        claude.parent.mkdir()
+        claude.write_text('old claude rules\n')
         self.install('--skip-plugins')
+        self.assertEqual(claude.read_bytes(), (REPO / 'config/claude/CLAUDE.md').read_bytes())
         self.assertEqual(len(self.manifests()), 1)
         self.assertFalse((nvim / 'old.lua').exists())
         self.assertTrue((nvim / 'lua/config/autocmds.lua').exists())
@@ -76,6 +80,7 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(full_prompt.read_text(), 'old full prompt\n')
         self.assertEqual(prompt_selector.read_text(), '# old prompt selector\n')
         self.assertEqual((self.home / '.tmux.conf').read_text(), 'old tmux\n')
+        self.assertEqual(claude.read_text(), 'old claude rules\n')
         self.assertFalse((self.home / '.local/bin/lazyvim-tmux').exists())
 
     def test_failed_plugin_restore_rolls_back_configuration(self):

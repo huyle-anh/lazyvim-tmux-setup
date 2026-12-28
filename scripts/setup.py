@@ -251,6 +251,8 @@ class Installer:
                 self.replace(stage / 'starship-full.toml', self.config / 'starship-full.toml')
                 self.replace(REPO / 'config/prompt-git.bash', self.config / 'prompt-git.bash')
                 self.replace(REPO / 'config/zoxide-completion.bash', self.config / 'zoxide-completion.bash')
+                self.replace(REPO / 'config/claude/CLAUDE.md',
+                             Path(os.environ.get('CLAUDE_CONFIG_DIR', self.home / '.claude')) / 'CLAUDE.md')
                 vendor = stage / 'vendor'
                 shutil.copytree(REPO / 'vendor/oh-my-tmux', vendor)
                 vendor_target = self.data / 'lazyvim-tmux-setup/oh-my-tmux'
