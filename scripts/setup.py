@@ -85,6 +85,7 @@ class Installer:
         self.bin = self.home / '.local/bin'
         self.run = self.state / 'backups' / (datetime.datetime.now().strftime('%Y%m%d-%H%M%S-%f'))
         self.changes = []
+        self.blesh = self.data / 'lazyvim-tmux-setup/ble'
 
     def replace(self, source, target):
         if digest(source) == digest(target):
@@ -161,6 +162,8 @@ class Installer:
             '       fi',
             '       if command -v zoxide >/dev/null 2>&1; then',
             '         eval "$(zoxide init bash)"',
+            '         source ' + shlex.quote(str(self.config / 'zoxide-completion.bash')) +
+            ' ' + shlex.quote(str(self.blesh / 'ble.sh')),
             '       fi ;;',
             'esac', END,
         ])
@@ -179,6 +182,24 @@ class Installer:
             os.chmod(stage / 'bashrc', bashrc.stat().st_mode & 0o777)
         return main
 
+    def install_blesh(self, tool, cache, stage):
+        # ble.sh is sourced by Bash and uses the same archive on both architectures.
+        marker = self.blesh / '.archive-sha256'
+        required = ('ble.sh', 'lib/core-complete.sh')
+        if (marker.is_file() and marker.read_text() == tool['sha256']
+                and all((self.blesh / name).is_file() for name in required)):
+            return
+        unpack = stage / 'blesh'
+        unpack.mkdir()
+        source = unpack / ('ble-' + tool['version'])
+        archive = cache / (source.name + '.tar.xz')
+        fetch(tool['url'], archive, tool['sha256'])
+        extract(archive, unpack)
+        if not all((source / name).is_file() for name in required):
+            raise RuntimeError('Missing ble.sh in shell integration archive')
+        (source / marker.name).write_text(tool['sha256'])
+        self.replace(source, self.blesh)
+
     def tools(self, stage):
         lock = json.loads((REPO / 'tools.lock.json').read_text())
         architecture = {'amd64': 'x86_64', 'arm64': 'aarch64'}.get(platform.machine(), platform.machine())
@@ -187,6 +208,9 @@ class Installer:
         cache = Path(os.environ.get('XDG_CACHE_HOME', self.home / '.cache')) / 'lazyvim-tmux-setup'
         for name, tool in lock.items():
             if name == 'sources':
+                continue
+            if name == 'blesh':
+                self.install_blesh(tool, cache, stage)
                 continue
             asset = tool['assets'][architecture]
             destination = self.data / 'lazyvim-tmux-setup/tools' / f'{name}-{tool["version"]}-{architecture}'
@@ -226,6 +250,7 @@ class Installer:
                 self.replace(REPO / 'config/starship.toml', self.config / 'starship.toml')
                 self.replace(stage / 'starship-full.toml', self.config / 'starship-full.toml')
                 self.replace(REPO / 'config/prompt-git.bash', self.config / 'prompt-git.bash')
+                self.replace(REPO / 'config/zoxide-completion.bash', self.config / 'zoxide-completion.bash')
                 vendor = stage / 'vendor'
                 shutil.copytree(REPO / 'vendor/oh-my-tmux', vendor)
                 vendor_target = self.data / 'lazyvim-tmux-setup/oh-my-tmux'
@@ -332,6 +357,10 @@ def doctor():
     lock = json.loads((REPO / 'tools.lock.json').read_text())
     for name, tool in lock.items():
         if name == 'sources':
+            continue
+        if name == 'blesh':
+            available = (installer.blesh / 'ble.sh').is_file()
+            print('ble.sh:', 'installed' if available else 'not installed (standard zoxide completion)')
             continue
         binary = shutil.which(tool['binaries'][0], path=env['PATH'])
         if not binary:

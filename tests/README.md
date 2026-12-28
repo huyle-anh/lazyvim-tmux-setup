@@ -218,7 +218,9 @@ Tests use temporary HOME/XDG paths and an isolated navigation database to check
 directory learning, `z` jumps, real fzf selection/cancellation through `zi`,
 noninteractive shells and repeated sourcing alongside Starship. Activation is
 checked in normal, tmux and LazyVim terminal environments. CI enables these
-tests after installing the pinned tools.
+tests after installing the pinned tools. With the managed ble.sh installed,
+a terminal test also checks inline suggestions, local Tab completion and
+double-Tab history selection. Set `BLESH_TEST_DIR` to test another copy.
 
 Session tables are checked for long and wide-character names, right-aligned
 window counts, attached/detached labels and no extra blank lines.

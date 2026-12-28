@@ -58,6 +58,8 @@ class SetupTests(unittest.TestCase):
         self.assertIn('alias keepme=true', bashrc.read_text())
         self.assertEqual(bashrc.read_text().count(setup.BEGIN), 1)
         self.assertEqual(prompt.read_bytes(), (REPO / 'config/starship.toml').read_bytes())
+        completion = self.home / 'custom config/zoxide-completion.bash'
+        self.assertEqual(completion.read_bytes(), (REPO / 'config/zoxide-completion.bash').read_bytes())
         for module in ('git_status', 'git_metrics'):
             self.assertIn(f'[{module}]\ndisabled = false', full_prompt.read_text())
         self.assertTrue((self.home / '.tmux.conf').is_symlink())
@@ -69,6 +71,7 @@ class SetupTests(unittest.TestCase):
                        env=self.env, capture_output=True, check=True)
         self.assertEqual((nvim / 'old.lua').read_text(), 'old editor\n')
         self.assertEqual(bashrc.read_text(), '# personal aliases\nalias keepme=true\n')
+        self.assertFalse(completion.exists())
         self.assertEqual(prompt.read_text(), 'old prompt\n')
         self.assertEqual(full_prompt.read_text(), 'old full prompt\n')
         self.assertEqual(prompt_selector.read_text(), '# old prompt selector\n')
@@ -188,6 +191,12 @@ class SetupTests(unittest.TestCase):
         lock = {'starship': {'version': 'test', 'binaries': ['starship'], 'assets': {
             'x86_64': {'url': archive.as_uri(), 'sha256': hashlib.sha256(archive.read_bytes()).hexdigest(),
                        'directory': '.', 'bin_directory': '.'}}}}
+        shell = self.root / 'ble.tar.xz'
+        with tarfile.open(shell, 'w:xz') as output:
+            for name in ('ble.sh', 'lib/core-complete.sh'):
+                output.add(binary, arcname='ble-test/' + name)
+        lock['blesh'] = {'version': 'test', 'url': shell.as_uri(),
+                         'sha256': hashlib.sha256(shell.read_bytes()).hexdigest()}
         (fixture / 'tools.lock.json').write_text(json.dumps(lock))
         self.env['XDG_CACHE_HOME'] = str(self.root / 'cache')
         with patch.dict(os.environ, self.env, clear=True), patch.object(setup, 'REPO', fixture), \
@@ -201,6 +210,8 @@ class SetupTests(unittest.TestCase):
             self.assertTrue(installed.is_symlink())
             self.assertEqual(installed.read_bytes(), binary.read_bytes())
             self.assertTrue(os.access(installed, os.X_OK))
+            self.assertTrue((installer.blesh / 'ble.sh').is_file())
+            (installer.blesh / 'cache.d').mkdir()
             second = self.root / 'second-stage'
             second.mkdir()
             unchanged = setup.Installer()
@@ -208,6 +219,7 @@ class SetupTests(unittest.TestCase):
             self.assertEqual(unchanged.changes, [])
             setup.restore(self.manifests()[0])
             self.assertFalse(installed.exists())
+            self.assertFalse(installer.blesh.exists())
 
 
 if __name__ == '__main__':

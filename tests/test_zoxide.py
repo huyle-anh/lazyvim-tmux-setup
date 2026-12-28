@@ -90,6 +90,61 @@ class ZoxideTests(unittest.TestCase):
         ''')
         self.assertTrue(any((self.home / 'data with spaces/zoxide').iterdir()))
 
+    def test_interactive_z_completion(self):
+        data = Path(os.environ.get('XDG_DATA_HOME', Path.home() / '.local/share'))
+        ble = Path(os.environ.get('BLESH_TEST_DIR', data / 'lazyvim-tmux-setup/ble'))
+        if not (ble / 'ble.sh').is_file():
+            self.skipTest('Install ble.sh with setup.sh or set BLESH_TEST_DIR')
+        dest = Path(self.env['XDG_DATA_HOME']) / 'lazyvim-tmux-setup/ble'
+        shutil.copytree(ble, dest)
+        project = self.root / 'project'
+        (project / 'drivers/uart').mkdir(parents=True)
+        (project / 'boards').mkdir()
+        subprocess.run(['zoxide', 'add', '--', str(self.target)], env=self.env, check=True)
+        child, terminal = pty.fork()
+        if child == 0:
+            fcntl.ioctl(1, termios.TIOCSWINSZ, struct.pack('HHHH', 32, 160, 0, 0))
+            os.chdir(project)
+            os.execve('/bin/bash', ['bash', '--noprofile', '--rcfile', str(self.home / '.bashrc'),
+                                    '-i'], dict(self.env, LAZYVIM_Z_COMPLETION='1'))
+
+        def send(keys, expected):
+            os.write(terminal, keys)
+            output = bytearray()
+            deadline = time.monotonic() + 10
+            while time.monotonic() < deadline:
+                if select.select([terminal], [], [], 0.05)[0]:
+                    chunk = os.read(terminal, 65536)
+                    # Answer the terminal status and cursor queries from ble.sh and fzf.
+                    os.write(terminal, b'\x1b[0n' * chunk.count(b'\x1b[5n')
+                             + b'\x1b[3;7R' * chunk.count(b'\x1b[6n'))
+                    output.extend(chunk)
+                    if expected in output:
+                        return output
+            self.fail(f'{keys!r} expected {expected!r} in {output[-500:]!r}')
+
+        try:
+            prompt = '❯'.encode()
+            send(b'', prompt)
+            send(b'z bo', b'242mards/')
+            send(b'\r', b'no match found')
+            local = send(b'z\t', b'boards/  drivers/')
+            self.assertNotIn(b'Zoxide history>', local)
+            send(b'\t', b'zoxide-target')
+            send(b'\x1b', prompt)
+            send(b'\x15cd dr\t', b'drivers/')
+            send(b'\x15z dr\t\t', b'uart/')
+            send(b'\x15z dr', b'242mivers/')
+            send(b'\x1b[C\r', prompt)
+            send(b'pwd\r', os.fsencode(project / 'drivers') + b'\r\n')
+            send(b'z zo\t\t', b'zoxide-target')
+            send(b'\r', prompt)
+            send(b'pwd\r', os.fsencode(self.target) + b'\r\n')
+        finally:
+            os.killpg(child, 9)
+            os.waitpid(child, 0)
+            os.close(terminal)
+
     def test_real_fzf_selection_and_cancellation(self):
         other = self.root / 'another-project'
         other.mkdir()

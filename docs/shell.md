@@ -22,6 +22,29 @@ directory. The database starts empty. Visit projects with `cd` first, or seed
 one explicitly with `zoxide add /path/to/project`. `cd` keeps its usual Bash
 behavior. After jumping, use `ff` or `fs` to search the selected project.
 
+### Preview and complete a directory
+
+| Keys | Action |
+|---|---|
+| `z` then `Tab` | List immediate child directories. Type a dot to include hidden names. |
+| `Tab` again with the same input | Open an fzf dropdown of remembered paths, excluding the current directory. |
+| `z dr` | Preview a matching child such as `drivers/`, falling back to a matching name from history. |
+| `→` or `Ctrl+F` | Accept the preview. Press Enter to run the completed command. |
+| `z dr` then `Tab` | Complete a unique match or list matches. After completion, Tab explores inside that directory. |
+| `z dr` then `Space Tab` | Open history filtered by `dr` directly. |
+
+After a 150 ms typing pause, the preview appears and stays visible while idle.
+Typing more updates the suggestion.
+
+Enter alone runs the text you typed, ignoring any preview. Suggestions work
+at the end of simple `z` commands. Use `zi` for a full history picker.
+
+Setup installs a pinned [ble.sh](https://github.com/akinomyoga/ble.sh)
+line editor for interactive Bash. Open a new shell after setup. To keep
+Readline, set `export LAZYVIM_Z_COMPLETION=0` before the managed block in
+`~/.bashrc`. If ble.sh is already loaded or the managed copy is missing
+(for example after `--skip-tools`), setup leaves completion alone.
+
 Setup installs zoxide 0.11.0 from its official Linux release with SHA-256
 verification. `--skip-tools` uses your existing zoxide and fzf. The pinned
 zoxide requires fzf 0.51.0 or newer for interactive selection. Initialization

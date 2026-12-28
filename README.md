@@ -185,6 +185,8 @@ Save with `:w`. **`Space r S` opens the form.** Press `Esc` in the form, then
 
 | Bash command | Action |
 |---|---|
+| `z` then `Tab` / `Tab Tab` | List child directories / open zoxide history in fzf |
+| `z dr` then `→` | Accept the inline suggestion, such as `drivers/` |
 | `z zephyr` / `zi` | Jump to a known directory / choose one with fzf |
 | `ff uart` / `fs uart_init` | Find files by name / search file contents |
 | `prompt-git` | Show the current prompt mode |

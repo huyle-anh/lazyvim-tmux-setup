@@ -44,7 +44,8 @@
     "https://github.com/starship/starship/releases/tag/v1.28.0",
     "https://github.com/junegunn/fzf/releases/download/v0.76.0/fzf_0.76.0_checksums.txt",
     "https://api.github.com/repos/ajeetdsouza/zoxide/releases/tags/v0.11.0",
-    "https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_checksums.txt"
+    "https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_checksums.txt",
+    "https://api.github.com/repos/akinomyoga/ble.sh/releases/tags/nightly"
   ],
   "tree-sitter": {
     "version": "0.27.1",
@@ -137,5 +138,10 @@
         "bin_directory": "."
       }
     }
+  },
+  "blesh": {
+    "version": "nightly-20261031+fb1811e",
+    "url": "https://github.com/akinomyoga/ble.sh/releases/download/nightly/ble-nightly-20261031%2Bfb1811e.tar.xz",
+    "sha256": "7158c363dc1a0c3858a2d4018d300b7e6b04bd75712b6315954b85118f1e407c"
   }
 }

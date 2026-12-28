@@ -35,7 +35,7 @@ usermod -aG sudo your-user
 
 Setup installs system packages (including CMake, Ninja, Vim, compilers, Git,
 ripgrep, fd-find, bat, xclip and xauth), pinned Neovim/Node/Tree-sitter/Starship/fzf/zoxide/gh
-binaries, plugins, configured Mason tools/language servers and parsers.
+binaries, pinned ble.sh for [Bash completion](shell.md), plugins, configured Mason tools/language servers and parsers.
 It waits for dependency installation and verifies plugin commits against the
 lockfile. If setup fails, it restores the files it replaced.
 

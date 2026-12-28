@@ -34,7 +34,7 @@ class DoctorTests(unittest.TestCase):
             'parsers': [{'name': 'c', 'path': str(self.root / 'c.so')}]}))
         lock = json.loads((REPO / 'tools.lock.json').read_text())
         self.versions = {tool['binaries'][0]: tool['version']
-                         for name, tool in lock.items() if name != 'sources'}
+                         for name, tool in lock.items() if name not in ('sources', 'blesh')}
 
     def doctor(self, missing=(), parser_failure=False):
         def which(command, **kwargs):
