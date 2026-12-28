@@ -406,6 +406,31 @@ local ok, message = xpcall(function()
   vim.uv.fs_utime(caller_path, os.time(), os.time())
 
   reset()
+  local clean_path, dirty_path = root .. "/clean.h", root .. "/dirty.h"
+  local header_path, template_path = root .. "/foo.h", root .. "/foo.h.in"
+  for _, file in ipairs({ clean_path, dirty_path, header_path, template_path }) do
+    vim.fn.writefile({ "int value;" }, file)
+  end
+  local dirty_buf, template_buf = vim.fn.bufadd(dirty_path), vim.fn.bufadd(template_path)
+  for _, buf in ipairs({ dirty_buf, template_buf }) do
+    vim.fn.bufload(buf)
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "int edited;" })
+  end
+  viewer.run()
+  wait(ready, "Unloaded-buffer fixture did not load")
+  local model = viewer.last_model
+  local clean_buf = vim.fn.bufadd(clean_path)
+  vim.fn.bufload(clean_buf)
+  assert(model:watch(vim.uri_from_fname(clean_path)) and model:watch(vim.uri_from_fname(dirty_path)))
+  vim.cmd.bdelete(clean_buf)
+  assert(model:valid(), "Unloading an unchanged buffer invalidated the graph")
+  assert(model:watch(vim.uri_from_fname(header_path)), "A similar buffer name was treated as the header")
+  assert(model:valid(), "A similar buffer name invalidated the header")
+  vim.cmd.bwipeout({ args = { tostring(dirty_buf) }, bang = true })
+  assert(not model:valid(), "Wiping an edited buffer kept the graph valid")
+  vim.cmd.bwipeout({ args = { tostring(template_buf) }, bang = true })
+
+  reset()
   viewer.run()
   wait(ready, "Split fixture did not load")
   tree_win, tree_buf = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf()

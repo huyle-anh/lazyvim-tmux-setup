@@ -30,6 +30,14 @@ local function stamp(path)
     stat
 end
 
+local function loaded_buf(path)
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.api.nvim_buf_is_loaded(buf) and vim.api.nvim_buf_get_name(buf) == path then
+      return buf
+    end
+  end
+end
+
 local function baseline()
   local snapshot = { time = { vim.uv.gettimeofday() }, buffers = {} }
   for _, buf in ipairs(vim.api.nvim_list_bufs()) do
@@ -45,8 +53,8 @@ function Model:watch(uri)
     return true
   end
   local path = vim.uri_to_fname(uri)
-  local buf = vim.fn.bufnr(path)
-  local loaded = buf > 0 and vim.api.nvim_buf_is_loaded(buf)
+  local buf = loaded_buf(path)
+  local loaded = buf ~= nil
   local fingerprint, stat = stamp(path)
   local before, time, now = self.baseline.buffers[uri], self.baseline.time, { vim.uv.gettimeofday() }
   local function after(value, moment)
@@ -69,6 +77,7 @@ function Model:watch(uri)
     stamp = fingerprint,
     buf = loaded and buf or nil,
     tick = loaded and vim.api.nvim_buf_get_changedtick(buf) or nil,
+    dirty = loaded and vim.bo[buf].modified or nil,
   }
   return true
 end
@@ -110,8 +119,8 @@ function Model:valid()
     if stamp(file.path) ~= file.stamp then
       return false
     end
-    local buf = vim.fn.bufnr(file.path)
-    if buf > 0 and vim.api.nvim_buf_is_loaded(buf) then
+    local buf = loaded_buf(file.path)
+    if buf then
       local tick = vim.api.nvim_buf_get_changedtick(buf)
       if file.buf == buf then
         if tick ~= file.tick then
@@ -120,10 +129,12 @@ function Model:valid()
       elseif vim.bo[buf].modified then
         return false
       else
-        file.buf, file.tick = buf, tick
+        file.buf, file.tick, file.dirty = buf, tick, nil
       end
-    elseif file.buf then
+    elseif file.dirty then
       return false
+    else
+      file.buf, file.tick = nil, nil
     end
   end
   return true
@@ -294,8 +305,7 @@ function Model:load(branch)
   end
   branch.state, branch.error = "loading", nil
   self:changed()
-  local target = vim.fn.bufnr(vim.uri_to_fname(branch.node.item.uri))
-  target = target > 0 and vim.api.nvim_buf_is_loaded(target) and target or self.buf
+  local target = loaded_buf(vim.uri_to_fname(branch.node.item.uri)) or self.buf
   self:request(method, { item = branch.node.item }, function(err, calls)
     if err then
       branch.state, branch.error = "error", err.message or tostring(err)
