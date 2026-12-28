@@ -64,7 +64,7 @@ local ok, message = xpcall(function()
   end
   assert(keys[vim.keycode("<C-l>")].desc == "Load more")
   assert(keys[vim.keycode("<C-g>")].desc == "Search GitHub")
-  assert(keys[vim.keycode("<C-r>")].desc == "merge pull request", "Octo merge key was overwritten")
+  assert(not keys[vim.keycode("<C-r>")], "The PR list must not merge pull requests")
   local footer = vim.api.nvim_win_get_config(picker.input.win.win).footer
   local footer_text = type(footer) == "table"
       and table.concat(vim.tbl_map(function(chunk)

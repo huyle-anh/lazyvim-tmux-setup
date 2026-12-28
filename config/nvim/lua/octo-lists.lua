@@ -249,11 +249,6 @@ local function actions_for(state)
         utils.checkout_pr(item.number)
       end
     end, cfg.mappings.checkout_pr)
-    bind("merge_pr", function(_, item)
-      if item then
-        utils.merge_pr(item.number)
-      end
-    end, cfg.mappings.merge_pr)
     bind("copy_sha", function(_, item)
       if not item then
         return
