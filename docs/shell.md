@@ -8,14 +8,14 @@ These commands work in interactive Bash, including tmux panes and the
 ## Jump between directories
 
 Zoxide learns directories as you visit them and ranks
-matches by frequency and recency. `zi` uses the installed fzf for selection.
+matches by frequency and recency. History pickers use the installed fzf.
 
 | Command | Action |
 |---|---|
 | `z zephyr` | Jump to the highest ranked remembered directory matching `zephyr` |
 | `z zephyr drivers` | Match a remembered path using both keywords |
-| `zi zephyr` | Use fzf to choose from remembered directories matching `zephyr` |
-| `zi` | Use fzf to choose from all remembered directories |
+| `z` then `Tab Tab` | Use fzf to choose from all remembered directories |
+| `z zephyr` then `Space Tab` | Use fzf to choose from remembered directories matching `zephyr` |
 
 Press Enter to change directory. Esc or Ctrl+C cancels and keeps the current
 directory. The database starts empty. Visit projects with `cd` first, or seed
@@ -37,13 +37,14 @@ After a 150 ms typing pause, the preview appears and stays visible while idle.
 Typing more updates the suggestion.
 
 Enter alone runs the text you typed, ignoring any preview. Suggestions work
-at the end of simple `z` commands. Use `zi` for a full history picker.
+at the end of simple `z` commands.
 
 Setup installs a pinned [ble.sh](https://github.com/akinomyoga/ble.sh)
 line editor for interactive Bash. Open a new shell after setup. To keep
 Readline, set `export LAZYVIM_Z_COMPLETION=0` before the managed block in
 `~/.bashrc`. If ble.sh is already loaded or the managed copy is missing
 (for example after `--skip-tools`), setup leaves completion alone.
+Without this completion, `zi` and `zi zephyr` open the same history picker.
 
 Setup installs zoxide 0.11.0 from its official Linux release with SHA-256
 verification. `--skip-tools` uses your existing zoxide and fzf. The pinned
