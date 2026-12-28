@@ -168,7 +168,7 @@ class Installer:
             '       fi ;;',
             'esac', END,
         ])
-        bashrc = self.home / '.bashrc'
+        bashrc = (self.home / '.bashrc').resolve()
         text = bashrc.read_text() if bashrc.exists() else ''
         if BEGIN in text:
             first, _, rest = text.partition(BEGIN)
@@ -271,7 +271,7 @@ class Installer:
                 self.replace(REPO / 'config/tmux-session-summary.bash', self.config / 'tmux/tmux-session-summary.bash')
                 for source in sorted((REPO / 'bin').iterdir()):
                     self.replace(source, self.bin / source.name)
-                self.replace(stage / 'bashrc', self.home / '.bashrc')
+                self.replace(stage / 'bashrc', (self.home / '.bashrc').resolve())
                 if not skip_plugins:
                     env = os.environ.copy()
                     env['PATH'] = str(self.bin) + os.pathsep + env.get('PATH', '')

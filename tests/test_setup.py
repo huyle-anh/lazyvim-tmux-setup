@@ -133,6 +133,19 @@ class SetupTests(unittest.TestCase):
                 self.assertFalse((nvim / 'init.lua').exists())
                 self.assertFalse((self.home / '.tmux.conf').exists())
 
+    def test_symlinked_bashrc_keeps_its_link(self):
+        dotfiles = self.home / 'dotfiles'
+        dotfiles.mkdir()
+        (dotfiles / 'bashrc').write_text('# mine\n')
+        bashrc = self.home / '.bashrc'
+        bashrc.symlink_to(dotfiles / 'bashrc')
+        self.install('--skip-plugins')
+        self.assertTrue(bashrc.is_symlink())
+        self.assertIn(setup.BEGIN, (dotfiles / 'bashrc').read_text())
+        self.install('--restore', str(self.manifests()[-1]))
+        self.assertTrue(bashrc.is_symlink())
+        self.assertEqual((dotfiles / 'bashrc').read_text(), '# mine\n')
+
     def test_zero_exit_with_plugin_config_error_is_not_success(self):
         fake = self.root / 'bin'
         fake.mkdir()
