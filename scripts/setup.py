@@ -411,7 +411,7 @@ def doctor():
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument('--no-system-deps', action='store_true', help='Skip apt package installation (handled by setup.sh)')
     parser.add_argument('--skip-tools', action='store_true', help='Use existing tools, including Starship, instead of installing pinned binaries')
     parser.add_argument('--skip-plugins', action='store_true', help='Install configuration without downloading/restoring plugins')

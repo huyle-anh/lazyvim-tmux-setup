@@ -5,7 +5,7 @@ REPO_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 install_system=1
 for argument in "$@"; do
   case "$argument" in
-    --no-system-deps|--restore|--doctor|-h|--help) install_system=0 ;;
+    --no-system-deps|--restore|--restore=*|--doctor|-h|--help) install_system=0 ;;
   esac
 done
 if ! command -v python3 >/dev/null; then

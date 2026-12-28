@@ -206,6 +206,24 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(lock['gh']['binaries'], ['gh'])
         self.assertEqual(set(lock['gh']['assets']), {'x86_64', 'aarch64'})
 
+    def test_restore_and_doctor_forms_never_install_packages(self):
+        fake = self.root / 'bin'
+        fake.mkdir()
+        log = self.root / 'apt.log'
+        for name, content in {
+            'sudo': '#!/bin/sh\nexec "$@"\n',
+            'apt-get': '#!/bin/sh\nprintf "%s\\n" "$*" >> "$APT_TEST_LOG"\n',
+        }.items():
+            executable = fake / name
+            executable.write_text(content)
+            executable.chmod(0o755)
+        env = dict(self.env, PATH=str(fake) + os.pathsep + self.env['PATH'], APT_TEST_LOG=str(log))
+        for arguments in (['--restore=/missing/manifest.json'], ['--doc'], ['--no-sys']):
+            with self.subTest(arguments=arguments):
+                log.unlink(missing_ok=True)
+                subprocess.run([str(REPO / 'setup.sh'), *arguments], env=env, capture_output=True)
+                self.assertFalse(log.exists(), log.read_text() if log.exists() else '')
+
     def test_bad_download_digest_never_installs_asset(self):
         source = self.root / 'asset'
         source.write_bytes(b'not the expected binary')
