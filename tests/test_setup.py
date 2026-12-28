@@ -25,7 +25,7 @@ class SetupTests(unittest.TestCase):
         self.home.mkdir()
         self.env = os.environ.copy()
         for key in tuple(self.env):
-            if key.startswith(('XDG_', 'TMUX', 'NVIM', 'CLAUDE_CONFIG_DIR')):
+            if key.startswith(('XDG_', 'TMUX', 'NVIM')):
                 self.env.pop(key)
         self.env.update(HOME=str(self.home), XDG_CONFIG_HOME=str(self.home / 'custom config'),
                         XDG_DATA_HOME=str(self.home / 'custom data'), XDG_STATE_HOME=str(self.home / 'custom state'))

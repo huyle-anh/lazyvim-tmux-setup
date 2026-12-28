@@ -40,8 +40,8 @@ It waits for dependency installation and verifies plugin commits against the
 lockfile. If setup fails, it restores the files it replaced.
 
 Setup also installs [global Claude Code instructions](../config/claude/CLAUDE.md)
-to `~/.claude/CLAUDE.md` (or `$CLAUDE_CONFIG_DIR/CLAUDE.md`). An existing file is
-backed up and comes back with `--restore`.
+to `~/.claude/CLAUDE.md`. An existing file is backed up and comes back with
+`--restore`.
 
 Installing pinned binaries requires Python 3.12+, supplied by Ubuntu 24.04.
 Setup installs Python if absent. Configuration-only updates with `--skip-tools`,
