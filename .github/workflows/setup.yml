@@ -11,7 +11,9 @@ permissions:
 jobs:
   ubuntu-24:
     runs-on: ubuntu-24.04
-    container: ubuntu:24.04
+    container:
+      image: ubuntu:24.04
+      options: --init
     timeout-minutes: 30
     env:
       DEBIAN_FRONTEND: noninteractive
