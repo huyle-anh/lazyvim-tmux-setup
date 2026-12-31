@@ -3,6 +3,7 @@
 """Install the captured editor configuration with backups and rollback."""
 import argparse
 import datetime
+import fcntl
 import gzip
 import hashlib
 import json
@@ -10,6 +11,7 @@ import os
 from pathlib import Path
 import platform
 import re
+import runpy
 import shlex
 import shutil
 import signal
@@ -17,7 +19,9 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import threading
 import urllib.request
+import zipfile
 
 REPO = Path(__file__).resolve().parents[1]
 BEGIN = '# BEGIN lazyvim-tmux-setup'
@@ -242,7 +246,34 @@ class Installer:
                 link.symlink_to(executable.parent / binary)
                 self.replace(link, self.bin / binary)
 
-    def install(self, skip_tools=False, skip_plugins=False):
+    def install_slack(self, stage):
+        url = ('https://files.pythonhosted.org/packages/ef/1f/'
+               '32bcf088e535c1870b1a1f2e3b916129c66fdfe565a793316317241d41e5/'
+               'slack_sdk-3.39.0-py2.py3-none-any.whl')
+        cache = Path(os.environ.get('XDG_CACHE_HOME', self.home / '.cache')) / 'lazyvim-tmux-setup'
+        wheel = cache / url.rsplit('/', 1)[-1]
+        fetch(url, wheel, 'b1556b2f5b8b12b94e5ea3f56c4f2c7f04462e4e1013d325c5764ff118044fa8')
+        # The pure Python wheel doubles as a zipapp with a deterministic entry point.
+        shebang = b'#!/usr/bin/env python3\n'
+        app = stage / 'lazyvim-slack'
+        with app.open('wb') as output, wheel.open('rb') as source:
+            output.write(shebang)
+            shutil.copyfileobj(source, output)
+        with zipfile.ZipFile(app, 'a') as archive:
+            archive.writestr(zipfile.ZipInfo('__main__.py'), (REPO / 'scripts/slack_agent.py').read_bytes())
+            archive.writestr(zipfile.ZipInfo('slack_cli.py'), (REPO / 'scripts/slack_cli.py').read_bytes())
+        app.chmod(0o755)
+        self.replace(app, self.bin / app.name)
+
+        source = REPO / 'scripts/slack-connect.py'
+        launcher = stage / 'slack-connect'
+        launcher.write_bytes(shebang + source.read_bytes().split(b'\n', 1)[1])
+        launcher.chmod(0o755)
+        self.replace(launcher, self.bin / launcher.name)
+        # The private configuration must survive upgrades and restores without entering backups.
+        runpy.run_path(str(source))['init_config'](self.config / 'lazyvim-slack')
+
+    def install(self, skip_tools=False, skip_plugins=False, slack=False):
         self.state.mkdir(parents=True, exist_ok=True)
         try:
             with tempfile.TemporaryDirectory(prefix='lazyvim-setup-') as directory:
@@ -313,11 +344,158 @@ class Installer:
                             raise RuntimeError(f'Plugin revision mismatch: {name}; see {log}')
                     report.write_text(json.dumps(installed_dependencies, indent=2, sort_keys=True) + '\n')
                     self.replace(report, self.state / 'dependencies.json')
+                if slack:
+                    self.install_slack(stage)
             self.save()
         except BaseException:
             print('Setup did not complete; restoring replaced configuration.', file=sys.stderr)
             self.rollback()
             raise
+
+
+def ensure_slack_stopped(lock):
+    if not lock.is_file() or lock.is_symlink():
+        return
+    with lock.open('rb') as stream:
+        try:
+            fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise RuntimeError('Slack bridge is running. Stop it with Ctrl+C and retry --slack-remove.') from None
+
+
+def slack_program(path):
+    if path.is_symlink() or not path.is_file():
+        return False
+    if path.name.endswith('slack-connect'):
+        with path.open('rb') as source:
+            return b'launch the installed Slack bridge' in source.read(512)
+    if path.name.endswith('lazyvim-slack') and zipfile.is_zipfile(path):
+        with zipfile.ZipFile(path) as archive:
+            return '__main__.py' in archive.namelist() and 'slack_sdk/__init__.py' in archive.namelist()
+    return False
+
+
+def remove_slack_backups(root, ours):
+    if root.is_symlink() or not root.is_dir():
+        return
+    for run in sorted(root.iterdir()):
+        if run.is_symlink() or not run.is_dir():
+            continue
+        for saved in run.glob('before-restore-*'):
+            for path in saved.iterdir():
+                if slack_program(path) or (path.name.endswith('-config.toml') and not path.is_symlink()
+                                           and re.search(r'^\[slack\]', path.read_text(errors='replace'), re.M)):
+                    path.unlink()
+        manifest = run / 'manifest.json'
+        try:
+            data = json.loads(manifest.read_text())
+            changes = [item for item in data['changes'] if not ours(Path(item['target']))]
+            dropped = [item['backup'] for item in data['changes'] if ours(Path(item['target'])) and item['backup']]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        for backup in map(Path, dropped):
+            if backup.parent == run:
+                remove(backup)
+        if changes != data['changes']:
+            data['changes'] = changes
+            manifest.write_text(json.dumps(data, indent=2) + '\n')
+        if not changes and [path.name for path in run.iterdir()] == ['manifest.json']:
+            remove(run)
+
+
+def remove_claude_sessions(listing):
+    home = Path(os.getenv('CLAUDE_CONFIG_DIR', Path.home() / '.claude'))
+    try:
+        ids = set(listing.read_text().split())
+    except OSError:
+        return
+    ids = {sid for sid in ids if re.fullmatch(r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}', sid)}
+    for sid in ids:
+        for path in [*home.glob(f'projects/*/{sid}.jsonl'), *home.glob(f'projects/*/{sid}'),
+                     home / 'session-env' / sid, home / 'file-history' / sid]:
+            remove(path)
+    if ids:
+        print(f'Removed {len(ids)} Claude sessions started by the Slack bridge.')
+
+
+def remove_codex_sessions():
+    home = Path(os.getenv('CODEX_HOME', Path.home() / '.codex'))
+    ids = []
+    for path in [*home.glob('sessions/**/rollout-*.jsonl'), *home.glob('archived_sessions/**/rollout-*.jsonl')]:
+        with path.open(errors='replace') as source:
+            header = source.readline()
+        if '"slack_bridge"' not in header:
+            continue
+        try:
+            meta = json.loads(header)['payload']
+        except (ValueError, KeyError, TypeError):
+            continue
+        if meta.get('originator') == 'slack_bridge' and meta.get('id'):
+            ids.append(meta['id'])
+    if not ids:
+        return
+    codex = shutil.which('codex')
+    if not codex:
+        print(f'Kept {len(ids)} Codex sessions from the Slack bridge: codex is not on PATH.')
+        return
+    deleted = 0
+    with subprocess.Popen([codex, 'app-server', '--stdio'], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL, text=True) as proc:
+        timer = threading.Timer(60, proc.kill)
+        timer.start()
+
+        def call(number, method, params):
+            proc.stdin.write(json.dumps({'id': number, 'method': method, 'params': params}) + '\n')
+            proc.stdin.flush()
+            for line in proc.stdout:
+                reply = json.loads(line)
+                if reply.get('id') == number:
+                    return 'result' in reply
+            raise EOFError
+
+        try:
+            call(0, 'initialize', {'clientInfo': {'name': 'lazyvim_setup', 'version': '1'}})
+            proc.stdin.write(json.dumps({'method': 'initialized', 'params': {}}) + '\n')
+            for number, sid in enumerate(ids, 1):
+                deleted += call(number, 'thread/delete', {'threadId': sid})
+        except (OSError, ValueError, EOFError):
+            pass
+        finally:
+            timer.cancel()
+            proc.kill()
+    print(f'Removed {deleted} Codex sessions started by the Slack bridge.')
+    if deleted < len(ids):
+        print(f'Kept {len(ids) - deleted} Codex sessions. Rerun --slack-remove to retry.')
+
+
+def remove_slack():
+    installer = Installer()
+    config = installer.config / 'lazyvim-slack'
+    state = installer.state.parent / 'lazyvim-slack'
+    cache = Path(os.getenv('XDG_CACHE_HOME', installer.home / '.cache')) / 'lazyvim-tmux-setup'
+    if not all(path.is_absolute() for path in (config, state, cache)):
+        raise RuntimeError('Use absolute XDG directories for --slack-remove.')
+    app = installer.bin / 'lazyvim-slack'
+    programs = (app, installer.bin / 'slack-connect')
+    if not state.is_symlink():
+        ensure_slack_stopped(state / 'bridge.lock')
+        remove_claude_sessions(state / 'claude-sessions')
+    remove_codex_sessions()
+    remove_slack_backups(installer.state / 'backups', lambda target: target in programs
+                         or target.is_relative_to(config) or target.is_relative_to(state))
+    for directory in (config, state):
+        remove(directory)
+    for path in programs:
+        if slack_program(path):
+            path.unlink()
+        elif path.exists() or path.is_symlink():
+            print('Kept unrecognized file:', path)
+    if not cache.is_symlink():
+        for path in cache.glob('slack_sdk-*.whl*'):
+            if re.fullmatch(r'slack_sdk-[^/]+\.whl(?:\.part)?', path.name) and not path.is_dir():
+                path.unlink()
+    print('Removed local Slack bridge, configuration and credentials.')
+    print('Slack workspace apps and remote tokens are unchanged.')
 
 
 def restore(manifest):
@@ -418,10 +596,19 @@ def main():
     parser.add_argument('--no-system-deps', action='store_true', help='Skip apt package installation (handled by setup.sh)')
     parser.add_argument('--skip-tools', action='store_true', help='Use existing tools, including Starship, instead of installing pinned binaries')
     parser.add_argument('--skip-plugins', action='store_true', help='Install configuration without downloading/restoring plugins')
+    parser.add_argument('--slack', action='store_true', help='Also install the optional Slack bridge for Codex and Claude Code')
+    parser.add_argument('--slack-remove', action='store_true',
+                        help='Permanently delete the stopped local Slack bridge, its configuration, tokens, backups and CLI sessions')
     parser.add_argument('--restore', type=Path, metavar='MANIFEST', help='Restore configuration from a setup backup manifest')
     parser.add_argument('--doctor', action='store_true', help='Print dependency/clipboard diagnostics')
     parser.add_argument('--check-args', action='store_true', help=argparse.SUPPRESS)
     args = parser.parse_args()
+    if args.slack_remove:
+        if args.slack or args.restore or args.doctor:
+            parser.error('--slack-remove cannot be combined with --slack, --restore or --doctor')
+        if not args.check_args:
+            remove_slack()
+        return 0
     for signum in (signal.SIGHUP, signal.SIGTERM):
         signal.signal(signum, lambda signum, _: sys.exit(128 + signum))
     install_tools = not (args.skip_tools or args.restore or args.doctor)
@@ -435,7 +622,10 @@ def main():
         return doctor()
     else:
         installer = Installer()
-        installer.install(args.skip_tools, args.skip_plugins)
+        installer.install(args.skip_tools, args.skip_plugins, args.slack)
+        if args.slack:
+            print('Slack configuration:', installer.config / 'lazyvim-slack')
+            print('Authorized Slack DMs use native host access. Run slack-connect for both agents, or slack-connect codex or slack-connect claude for one.')
         print('Setup complete.')
         print('Neovim configuration:', installer.config / 'nvim')
         print('Terminal launcher:', installer.bin / 'lazyvim-tmux')

@@ -31,6 +31,13 @@ Setup replaces your Neovim, tmux and Starship configuration and
 up each file it changes. Keep the printed
 [backup manifest](docs/setup.md#restore-a-backup) to restore them.
 
+For an optional [Slack bridge for Codex and Claude Code](docs/setup.md#slack),
+run `./setup.sh --slack`. Fill in `~/.config/lazyvim-slack/config.toml` and run
+`slack-connect` for both agents, or `slack-connect codex` or `slack-connect claude` for one.
+[Authorized DMs run the native CLI](docs/setup.md#control-a-cli-from-a-dm) as your Linux user. Review permissions before connecting.
+Default setup skips Slack entirely. [Remove the local bridge](docs/setup.md#remove-slack)
+with `./setup.sh --slack-remove`. This permanently deletes local Slack tokens and configuration.
+
 After installing: [Windows and WSL](docs/setup.md#windows-and-wsl) · [Fonts](docs/setup.md#terminal-fonts) ·
 [SSH clipboard](docs/setup.md#clipboard-over-ssh) · [Git identity](docs/setup.md#git-identity) ·
 [GitHub login](docs/github.md#sign-in) · [Optional Copilot login](docs/setup.md#copilot)
