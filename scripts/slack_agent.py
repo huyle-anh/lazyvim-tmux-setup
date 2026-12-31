@@ -287,12 +287,7 @@ class Bridge:
                 with view:
                     log += ('' if append or not log or log.endswith('\n') else '\n') + text
                     if len(log) > 12000:
-                        _, newline, rest = log[-11998:].partition('\n')
-                        kept = rest if newline else log[-11998:]
-                        marks = re.findall(r'-----(BEGIN|END) [^-]*PRIVATE KEY-----', log[:len(log) - len(kept)])
-                        if marks and marks[-1] == 'BEGIN':
-                            kept = '-----BEGIN PRIVATE KEY-----\n' + kept
-                        log = '…\n' + kept
+                        log = slack_cli.trim(log)
 
             def tick():
                 while not ticking.wait(3):

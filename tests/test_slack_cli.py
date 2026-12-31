@@ -190,6 +190,33 @@ class CliTests(unittest.TestCase):
         self.assertNotIn('KEYBODY', str(updates))
         self.assertIn('done', updates[-1])
 
+    def test_trim_carries_secrets_cut_mid_line(self):
+        cases = ['password=' + 'p' * 13000,
+                 '{"a": 1, "api_key": "' + 'p' * 13000,
+                 'x' * 100 + ' xoxb-' + 'p' * 40 + ' ' + 'y' * 11980,
+                 'x' * 50 + 'password=' + 'p' * 11995,
+                 'x' * 50 + '-----BEGIN RSA PRIVATE KEY-----\\n' + 'p' * 11980]
+        for log in cases:
+            with self.subTest(log=log[:30]):
+                self.assertNotIn('pppp', cli.clean(cli.trim(log)))
+                if 'xoxb' not in log:
+                    self.assertNotIn('qqqq', cli.clean(cli.trim(log) + 'qqqq'))
+        self.assertEqual(cli.trim('y' * 13000 + 'END')[-6:], 'yyyEND')
+
+    def test_trimmed_password_line_stays_hidden(self):
+        updates = []
+
+        def run(job, project, agent, prompt, session, approve, progress, ask):
+            progress('password=')
+            for _ in range(300):
+                progress('p' * 50, append=True)
+            approve(dict(command='password=x'))
+            return 'session', 'Done.'
+
+        with patch.object(cli, 'run', run):
+            self.bridge.answer('codex', self.dm, 'read', lambda text, **_: '1', lambda ts, text: updates.append(text))
+        self.assertNotIn('pppp', str(updates))
+
     def test_long_single_line_keeps_its_tail(self):
         updates = []
 
