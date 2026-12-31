@@ -196,11 +196,12 @@ class CliTests(unittest.TestCase):
                  'x' * 100 + ' xoxb-' + 'p' * 40 + ' ' + 'y' * 11980,
                  'x' * 50 + 'password=' + 'p' * 11995,
                  'x' * 50 + ' sk-' + 'p' * 600 + ' ' + 'y' * 11600,
+                 'x' * 50 + ' sk-' + 'p' * 12100,
                  'x' * 50 + '-----BEGIN RSA PRIVATE KEY-----\\n' + 'p' * 11980]
         for log in cases:
             with self.subTest(log=log[:30]):
                 self.assertNotIn('pppp', cli.clean(cli.trim(log)))
-                if ' sk-' not in log and 'xoxb' not in log:
+                if not log.endswith('y'):
                     self.assertNotIn('qqqq', cli.clean(cli.trim(log) + 'qqqq'))
         self.assertEqual(cli.trim('y' * 13000 + 'END')[-6:], 'yyyEND')
 
