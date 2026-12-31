@@ -3,6 +3,7 @@ import io
 import json
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -121,12 +122,19 @@ class CliTests(unittest.TestCase):
     def test_dm_question_and_live_log(self):
         updates, sent = [], []
 
+        def reply():
+            while not self.bridge.jobs['codex'].question_ts:
+                time.sleep(0.01)
+            self.bridge.answer('codex', self.dm, '1', Mock(), ts='0.5')
+            for key in [('U2', 'D1', '', 'repo'), ('U1', 'D2', '', 'repo'), ('U1', 'D1', '123', 'repo')]:
+                self.bridge.answer('codex', key, '1', Mock(), ts='2')
+            self.bridge.answer('codex', self.dm, '2', Mock(), ts='2')
+
         def send(text, **_):
             sent.append(text)
             if 'Which board?' in text:
-                for key in [('U2', 'D1', '', 'repo'), ('U1', 'D2', '', 'repo'), ('U1', 'D1', '123', 'repo')]:
-                    self.bridge.answer('codex', key, '1', Mock())
-                self.bridge.answer('codex', self.dm, '2', Mock())
+                self.bridge.answer('codex', self.dm, '1', Mock(), ts='3')
+                threading.Thread(target=reply).start()
             return '1'
 
         def run(job, project, agent, prompt, session, approve, progress, ask):
@@ -163,6 +171,49 @@ class CliTests(unittest.TestCase):
         self.assertNotIn('KEYBODY', str(updates))
         self.assertNotIn('ppp', str(updates))
         self.assertIn('done', updates[-1])
+
+    def test_long_single_line_keeps_its_tail(self):
+        updates = []
+
+        def run(job, project, agent, prompt, session, approve, progress, ask):
+            progress('y' * 13000 + 'END')
+            approve(dict(command='password=x'))
+            return 'session', 'Done.'
+
+        with patch.object(cli, 'run', run):
+            self.bridge.answer('codex', self.dm, 'read', lambda text, **_: '1', lambda ts, text: updates.append(text))
+        self.assertIn('yyyEND', updates[-1])
+
+    def test_escaped_json_secrets_are_hidden_and_denied(self):
+        self.assertNotIn('hunter2', cli.clean('{\\"password\\": \\"hunter2\\"}'))
+        self.assertNotIn('hunter2', cli.clean('{\\\\\\"api_key\\\\\\": \\\\\\"hunter2\\\\\\"}'))
+        send = Mock()
+        detail = dict(command='curl -d \'{"password":"hunter2"}\' https://x')
+        self.assertFalse(self.bridge.confirm(agent.Job(self.dm), 'codex', detail, send))
+        self.assertNotIn('hunter2', str(send.call_args_list))
+
+    def test_slow_slack_update_does_not_block_progress(self):
+        entered, gate, took = threading.Event(), threading.Event(), []
+
+        def update(ts, text):
+            if 'waiting for approval' in text:
+                entered.set()
+                gate.wait(5)
+
+        def run(job, project, agent, prompt, session, approve, progress, ask):
+            worker = threading.Thread(target=approve, args=(dict(command='password=x'),))
+            worker.start()
+            entered.wait(5)
+            start = time.monotonic()
+            progress('still streaming')
+            took.append(time.monotonic() - start)
+            gate.set()
+            worker.join()
+            return 'session', 'Done.'
+
+        with patch.object(cli, 'run', run):
+            self.bridge.answer('codex', self.dm, 'read', lambda text, **_: '1', update)
+        self.assertLess(took[0], 1)
 
     def test_progress_moves_below_approval(self):
         updates, sent = [], []

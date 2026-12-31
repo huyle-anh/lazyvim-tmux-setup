@@ -23,7 +23,7 @@ def clean(text):
                   '[private key hidden]', text, flags=re.S)
     text = re.sub(r'\A(?:(?!-----BEGIN ).)*?-----END [^-]*PRIVATE KEY-----', '[private key hidden]', text, flags=re.S)
     text = re.sub(r'\b(?:xox[baprs]-|xapp-|sk-)[\w.-]+', '[redacted]', text)
-    return re.sub(r"""(?i)(\b(?:[\w-]*(?:token|password|secret|api_key)|authorization)["']?\s*[:=]\s*)[^\n]+""",
+    return re.sub(r"""(?i)(\b(?:[\w-]*(?:token|password|secret|api_key)|authorization)\\*["']?\s*[:=]\s*)[^\n]+""",
                   r'\1[redacted]', text)
 
 

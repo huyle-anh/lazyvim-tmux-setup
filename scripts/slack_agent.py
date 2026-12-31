@@ -229,14 +229,15 @@ class Bridge:
         if not text or cmd.startswith('!'):
             return 'Describe the task and directory, or use !status, !stop or !new.'
 
-    def answer(self, agent, key, text, send, update=None):
+    def answer(self, agent, key, text, send, update=None, ts=None):
         import slack_cli
         session_key = agent, key
         with self.lock:
             active = self.jobs.get(agent)
             if (active and active.waiting and not active.decision.is_set() and text and not text.startswith('!')
                     and active.key[:2] == key[:2] and active.key[3] == key[3]
-                    and key[2] in (active.key[2], active.question_ts)):
+                    and key[2] in (active.key[2], active.question_ts)
+                    and ts and active.question_ts and float(ts) > float(active.question_ts)):
                 active.reply = text
                 active.decision.set()
                 return
@@ -267,14 +268,17 @@ class Bridge:
             state = 'working…'
             started = time.monotonic()
             view = threading.Lock()
+            push = threading.Lock()
 
             def show(new_state=None):
                 nonlocal state
-                with view:
-                    state = new_state or state
-                    if update and ts:
+                with push:
+                    with view:
+                        state = new_state or state
+                        current, header, body = ts, state, log
+                    if update and current:
                         minutes, seconds = divmod(int(time.monotonic() - started), 60)
-                        update(ts, f'{title} · {state} {minutes}m{seconds:02d}s\n{slack_cli.clean(log)}')
+                        update(current, f'{title} · {header} {minutes}m{seconds:02d}s\n{slack_cli.clean(body)}')
 
             def progress(text, append=False):
                 nonlocal log
@@ -283,7 +287,8 @@ class Bridge:
                 with view:
                     log += ('' if append or not log or log.endswith('\n') else '\n') + text
                     if len(log) > 12000:
-                        log = '…\n' + log[-11998:].partition('\n')[2]
+                        _, newline, rest = log[-11998:].partition('\n')
+                        log = '…\n' + (rest if newline else log[-11998:])
 
             def tick():
                 while not ticking.wait(3):
@@ -479,7 +484,7 @@ def connect(bridge, agent, app_token, bot_token):
                 info = web.conversations_info(channel=channel)['channel']
                 if info.get('is_shared') or info.get('is_ext_shared') or info.get('is_org_shared') or info.get('is_mpim'):
                     return
-            bridge.answer(agent, key, text, send, update)
+            bridge.answer(agent, key, text, send, update, request.payload.get('event', {}).get('ts'))
         except (SlackClientError, OSError) as error:
             print(f'Slack delivery failed ({type(error).__name__}). Check app scopes and membership.', file=sys.stderr)
 
