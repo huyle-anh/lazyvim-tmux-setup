@@ -172,6 +172,24 @@ class CliTests(unittest.TestCase):
         self.assertNotIn('ppp', str(updates))
         self.assertIn('done', updates[-1])
 
+    def test_trimmed_open_private_key_stays_hidden(self):
+        updates = []
+
+        def run(job, project, agent, prompt, session, approve, progress, ask):
+            progress('$ head big.pem\n-----BEGIN RSA PRIVATE KEY-----')
+            for _ in range(400):
+                progress('KEYBODY' * 9)
+            approve(dict(command='password=x'))
+            for _ in range(10):
+                progress('KEYBODY' * 9)
+            progress('-----END RSA PRIVATE KEY-----\ndone')
+            return 'session', 'Done.'
+
+        with patch.object(cli, 'run', run):
+            self.bridge.answer('codex', self.dm, 'read', lambda text, **_: '1', lambda ts, text: updates.append(text))
+        self.assertNotIn('KEYBODY', str(updates))
+        self.assertIn('done', updates[-1])
+
     def test_long_single_line_keeps_its_tail(self):
         updates = []
 
