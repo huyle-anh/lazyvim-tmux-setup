@@ -35,9 +35,9 @@ def trim(log, size=11998):
     marks = re.findall(r'-----(BEGIN|END) [^-]*PRIVATE KEY-----', dropped + kept[:40])
     if not newline:
         head = dropped[dropped.rfind('\n') + 1:]
-        for token in re.finditer(TOKEN, head[-128:] + kept[:128]):
-            if token.start() < len(head[-128:]) < token.end():
-                kept = kept[token.end() - len(head[-128:]):]
+        for token in re.finditer(TOKEN, head + kept):
+            if token.start() < len(head) < token.end():
+                kept = kept[token.end() - len(head):]
         if re.search(SECRET, head + kept[:64], re.I):
             kept = 'secret=' + kept
     return '…\n' + ('-----BEGIN PRIVATE KEY-----\n' if marks and marks[-1] == 'BEGIN' else '') + kept
